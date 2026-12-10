@@ -69,6 +69,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.1;margin:0}
 @keyframes flash{from{box-shadow:0 0 0 3px var(--gold);background:#fbf3e2}}
 .ord__kind{justify-self:start;padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;letter-spacing:.02em;text-transform:uppercase;background:var(--ink);color:var(--gold-l)}
 .ord__kind--t{background:#2f5d50;color:#fff}
+.ord__kind--f{background:#5b3b6e;color:#fff}
 .ord__head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ord__num{font:700 24px var(--display)}
 .ord__items{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px}
@@ -287,7 +288,9 @@ const CABS=[
 {id:8,name:'Кабинка 7',cap:10,sub:'Отдельная кабинка'},
 {id:9,name:'Кабинка 8',cap:10,sub:'Отдельная кабинка'},
 {id:10,name:'Кабинка 9',cap:10,sub:'Отдельная кабинка'},
-{id:4,name:'Терраса',cap:90,img:'img/terrasa.png',sub:'4 дивана, 13 столов — выберите стол на плане',terrace:true}];
+{id:11,name:'2 этаж',cap:48,sub:'12 столиков до 4 гостей — выберите стол',floor:true},
+{id:4,name:'Терраса',cap:90,img:'img/terrasa.png',sub:'Сейчас на ремонте — скоро откроемся',terrace:true,repair:true}];
+const F2=Array.from({length:12},(_,i)=>({id:'F'+(i+1),label:'стол '+(i+1),cap:4}));
 const PL={"x": 50, "y": 192, "w": 1200, "h": 488},pc=(v,o,s)=>((v-o)/s*100).toFixed(2)+'%';
 const TT=[{"id": "Д1", "cap": 8, "label": "диван Д1", "x": 114, "y": 258, "w": 150, "h": 126}, {"id": "Д2", "cap": 8, "label": "диван Д2", "x": 286, "y": 258, "w": 142, "h": 126}, {"id": "Д3", "cap": 8, "label": "диван Д3", "x": 447, "y": 258, "w": 137, "h": 126}, {"id": "Д4", "cap": 8, "label": "диван Д4", "x": 600, "y": 258, "w": 143, "h": 126}, {"id": "4", "cap": 2, "label": "стол №4", "x": 213, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "5", "cap": 2, "label": "стол №5", "x": 317, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "6", "cap": 2, "label": "стол №6", "x": 422, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "7", "cap": 2, "label": "стол №7", "x": 526, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "8", "cap": 2, "label": "стол №8", "x": 631, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "9", "cap": 2, "label": "стол №9", "x": 735, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "10", "cap": 2, "label": "стол №10", "x": 840, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "11", "cap": 2, "label": "стол №11", "x": 944, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "1", "cap": 6, "label": "стол №1", "x": 183, "y": 506, "w": 136, "h": 100}, {"id": "2", "cap": 6, "label": "стол №2", "x": 401, "y": 506, "w": 136, "h": 100}, {"id": "3", "cap": 6, "label": "стол №3", "x": 595, "y": 506, "w": 136, "h": 100}, {"id": "12", "cap": 4, "label": "стол №12", "x": 795, "y": 268, "w": 100, "h": 100}, {"id": "13", "cap": 4, "label": "стол №13", "x": 1098, "y": 272, "w": 100, "h": 92}, {"id": "14", "cap": 4, "label": "стол №14", "x": 1098, "y": 404, "w": 100, "h": 92}, {"id": "15", "cap": 4, "label": "стол №15", "x": 795, "y": 522, "w": 100, "h": 100}, {"id": "16", "cap": 4, "label": "стол №16", "x": 945, "y": 522, "w": 100, "h": 100}, {"id": "17", "cap": 4, "label": "стол №17", "x": 1090, "y": 522, "w": 100, "h": 100}];
 
@@ -307,9 +310,11 @@ const shiftDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDat
 const dmy=d=>d?d.split('-').reverse().join('.'):'';
 const phoneOk=p=>String(p||'').replace(/\D/g,'').length>=10;
 function times(){const o=[];for(let m=14*60;m<=25*60+30;m+=30){const h=Math.floor(m/60)%24,mm=m%60;o.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'))}return o}
-const ZONES=[...CABS.filter(c=>!c.terrace).map(c=>({id:'K'+c.id,label:c.name,short:c.name.replace('Кабинка ',''),cap:c.cap,kind:'cab'})),...TT.map(s=>({id:s.id,label:'Терраса, '+s.label,short:s.id,cap:s.cap,kind:'ter'}))];
+const ZONES=[...CABS.filter(c=>!c.terrace&&!c.floor).map(c=>({id:'K'+c.id,label:c.name,short:c.name.replace('Кабинка ',''),cap:c.cap,kind:'cab'})),...F2.map((t,i)=>({id:t.id,label:'2 этаж, '+t.label,short:String(i+1),cap:t.cap,kind:'fl2'})),...TT.map(s=>({id:s.id,label:'Терраса, '+s.label,short:s.id,cap:s.cap,kind:'ter'}))];
+const KINDS=[['cab','Кабинки'],['fl2','2 этаж'],['ter','Терраса']];
+const place=z=>z.kind==='cab'?z.label:z.label.split(', ')[1];
 const zoneById=id=>ZONES.find(z=>z.id===id);
-const zoneOptions=sel=>`<optgroup label="Кабинки">${ZONES.filter(z=>z.kind==='cab').map(z=>`<option value="${z.id}" ${z.id===sel?'selected':''}>${esc(z.label)}</option>`).join('')}</optgroup><optgroup label="Терраса">${ZONES.filter(z=>z.kind==='ter').map(z=>`<option value="${z.id}" ${z.id===sel?'selected':''}>${esc(z.label.replace('Терраса, ',''))}</option>`).join('')}</optgroup>`;
+const zoneOptions=sel=>KINDS.map(([k,t])=>`<optgroup label="${t}">${ZONES.filter(z=>z.kind===k).map(z=>`<option value="${z.id}" ${z.id===sel?'selected':''}>${esc(place(z))}</option>`).join('')}</optgroup>`).join('');
 const PAY={kaspi:'Kaspi',halyk:'Halyk (Народный)',cash:'Наличные'};
 
 // ================= связь с сервером =================
@@ -381,20 +386,20 @@ function refresh(){const nav=app.querySelector('.adm-nav');if(!nav)return;
 const COLS=[['new','Новые'],['preparing','Готовятся'],['ready','Готовы'],['done','Поданы сегодня']];
 const NEXT={new:['preparing','Принять'],preparing:['ready','Готово'],ready:['done','Подано']};
 let ordType=store.get('soho-ordtype','all');
-const kindOf=o=>/^K\d+$/.test(o.zoneId)?'cab':'ter';
+const kindOf=o=>/^K\d+$/.test(o.zoneId)?'cab':/^F\d+$/.test(o.zoneId)?'fl2':'ter';
 const noShift=()=>S.shift?'':`<p class="warn-note">Смена не открыта — гостей нельзя будет рассчитать. <a href="#shift">Открыть смену</a></p>`;
 function ordersPage(){const td=today();
  const list=ORD.filter(o=>(ordType==='all'||kindOf(o)===ordType)&&(['new','preparing','ready'].includes(o.status)||o.status==='done'&&dayOf(o.ts)===td));
  const sum=ORD.filter(o=>dayOf(o.ts)===td&&o.status!=='cancelled').reduce((a,o)=>a+o.total,0);
  return`<div class="toolbar"><h1>Заказы</h1><span class="live" data-on="${S.live}" title="${S.live?'Онлайн, обновляется каждые 5 секунд':'Нет связи'}"></span>
  <span class="hint">сегодня со столов: <b>${money(sum)}</b></span><span class="spacer"></span>
- <select class="sel" id="ordType" aria-label="Где сидят гости"><option value="all" ${ordType==='all'?'selected':''}>Все места</option><option value="cab" ${ordType==='cab'?'selected':''}>Кабинки</option><option value="ter" ${ordType==='ter'?'selected':''}>Терраса</option></select>
+ <select class="sel" id="ordType" aria-label="Где сидят гости"><option value="all" ${ordType==='all'?'selected':''}>Все места</option><option value="cab" ${ordType==='cab'?'selected':''}>Кабинки</option><option value="fl2" ${ordType==='fl2'?'selected':''}>2 этаж</option><option value="ter" ${ordType==='ter'?'selected':''}>Терраса</option></select>
  <button class="btn btn--sm ${sound?'':'btn--ghost'}" data-sound>${sound?'🔔 Звук включён':'Включить звук'}</button></div>
  ${noShift()}
  <div class="board">${COLS.map(([st,title])=>{const l=list.filter(o=>o.status===st).sort((a,b)=>st==='done'?b.ts-a.ts:a.ts-b.ts);
   return`<section class="col"><h2>${title} <span class="col__n">${l.length}</span></h2>${l.map(ordCard).join('')||'<p class="hint">Пусто</p>'}</section>`}).join('')}</div>`}
 function ordCard(o){const k=kindOf(o);
- return`<article class="ord ${fresh.has(o.id)?'ord--fresh':''}"><span class="ord__kind ${k==='ter'?'ord__kind--t':''}">${esc(o.zone)}</span>
+ return`<article class="ord ${fresh.has(o.id)?'ord--fresh':''}"><span class="ord__kind ${k==='ter'?'ord__kind--t':k==='fl2'?'ord__kind--f':''}">${esc(o.zone)}</span>
  <div class="ord__head"><span class="ord__num">№${o.number||o.id}</span><span class="ord__meta">${hm(o.ts)}</span></div>
  <ul class="ord__items">${o.items.map(i=>`<li><b>${i.qty}×</b> ${esc(i.name)}${i.vol?` <small>(${esc(i.vol)})</small>`:''}</li>`).join('')}</ul>
  ${o.note?`<p class="ord__meta">💬 ${esc(o.note)}</p>`:''}${o.phone?`<p class="ord__meta">📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></p>`:''}
@@ -408,13 +413,12 @@ function hallPage(){const by={};openOrders().forEach(o=>{(by[o.zoneId]=by[o.zone
  const td=today();
  const bkToday=id=>BK.filter(b=>b.date===td&&LIVE.includes(b.status)&&(b.table===id||(!b.table&&'K'+b.cab===id))).sort((a,b)=>a.time.localeCompare(b.time))[0];
  const tile=z=>{const os=by[z.id]||[],sub=os.reduce((a,o)=>a+o.sum,0),bk=bkToday(z.id);
-  return`<button type="button" class="tbl ${os.length?'tbl--busy':''}" ${os.length?`data-bill="${esc(z.id)}"`:'disabled'}><div class="tbl__n">${esc(z.short)}</div><span class="hint">${esc(z.kind==='cab'?z.label:z.label.replace('Терраса, ',''))} · до ${z.cap}</span>
+  return`<button type="button" class="tbl ${os.length?'tbl--busy':''}" ${os.length?`data-bill="${esc(z.id)}"`:'disabled'}><div class="tbl__n">${esc(z.short)}</div><span class="hint">${esc(place(z))} · до ${z.cap}</span>
   ${os.length?`<b>${money(sub)}</b><ul>${os.flatMap(o=>o.items).map(i=>`<li><span>${i.qty}× ${esc(i.name)}</span><span>${money(i.qty*i.price)}</span></li>`).join('')}</ul><span class="tbl__pay">Рассчитать →</span>`:`<span class="hint">Свободен</span>`}
   ${bk?`<span class="tbl__bk">Бронь сегодня в ${esc(bk.time)} · ${esc(bk.name)}, ${bk.guests} гост.</span>`:''}</button>`};
  return`<div class="toolbar"><h1>Зал</h1><span class="live" data-on="${S.live}"></span><span class="hint">Открытых счетов: ${Object.keys(by).length} из ${ZONES.length}. Нажмите на занятый стол, чтобы рассчитать гостей.</span></div>
  ${paidNote?`<p class="ok-note">${esc(paidNote)}</p>`:''}${noShift()}
- <h2 class="hall-h">Кабинки</h2><div class="hall">${ZONES.filter(z=>z.kind==='cab').map(tile).join('')}</div>
- <h2 class="hall-h">Терраса</h2><div class="hall">${ZONES.filter(z=>z.kind==='ter').map(tile).join('')}</div>`}
+ ${KINDS.map(([k,t])=>`<h2 class="hall-h">${t}</h2><div class="hall">${ZONES.filter(z=>z.kind===k).map(tile).join('')}</div>`).join('')}`}
 let pop=null;
 function closePop(){if(pop){pop.remove();pop=null}document.body.classList.remove('print-bill')}
 function openBill(zid){const z=zoneById(zid)||{label:zid},os=openOrders().filter(o=>o.zoneId===zid);if(!os.length)return;
@@ -493,7 +497,7 @@ function bookingsHtml(){const nw=BK.filter(b=>b.status==='new').sort((a,b)=>(a.d
  <p class="hint" style="margin:0 0 10px">${dmy(bkDate)}: броней ${day.filter(b=>b.status!=='cancel').length}, гостей ${g}</p>
  ${day.length?day.map(bCard).join(''):'<div class="empty2">На этот день подтверждённых броней нет.</div>'}`}
 function newBookHtml(){const tsc=`<div class="tscroll"><div class="tmap"><img src="/img/terrasa-plan.png" alt="План террасы">${TT.map(s=>`<button type="button" class="tb${s.rnd?' rnd':''}" data-att="${s.id}" aria-pressed="${nb.zone===s.id}" aria-label="${s.label}, до ${s.cap} гостей" style="left:${pc(s.x,PL.x,PL.w)};top:${pc(s.y,PL.y,PL.h)};width:${pc(s.x+s.w,s.x,PL.w)};height:${pc(s.y+s.h,s.y,PL.h)}"></button>`).join('')}</div></div>`;
- return`<p class="hint" style="margin:0">Бронь по звонку или от гостя в зале. Красным на плане — столы, уже занятые на выбранную дату.</p>
+ return`<p class="hint" style="margin:0">Бронь по звонку или от гостя в зале. Красным на плане — столы, уже занятые на выбранную дату. Терраса на ремонте: гости с сайта её забронировать не могут.</p>
  <form class="form" id="nbF" novalidate>
  <label>Дата<input type="date" id="nbDate" value="${esc(nb.date)}"></label>
  <label>Время<select id="nbTime">${times().map(t=>`<option ${t===nb.time?'selected':''}>${t}</option>`).join('')}</select></label>
@@ -508,7 +512,7 @@ after.book=()=>{if(bkView==='new')markAdmBusy()};
 function readNb(){if(!$('nbF'))return;nb={zone:$('nbZone').value,date:$('nbDate').value,time:$('nbTime').value,guests:+$('nbGuests').value,name:$('nbName').value.trim(),phone:$('nbPhone').value.trim(),note:$('nbNote').value.trim()}}
 function markAdmBusy(){if(!$('nbF'))return;const busy=busyTables($('nbDate').value);
  app.querySelectorAll('[data-att]').forEach(b=>{const on=busy.has(b.dataset.att);b.classList.toggle('busy',on);b.disabled=on;b.setAttribute('aria-pressed',b.dataset.att===$('nbZone').value)});
- $('nbZone').querySelectorAll('option').forEach(o=>{const z=zoneById(o.value);if(z&&z.kind==='ter'){o.disabled=busy.has(o.value);o.textContent=z.label.replace('Терраса, ','')+(busy.has(o.value)?' — занят':'')}})}
+ $('nbZone').querySelectorAll('option').forEach(o=>{const z=zoneById(o.value);if(z&&z.kind!=='cab'){o.disabled=busy.has(o.value);o.textContent=place(z)+(busy.has(o.value)?' — занят':'')}})}
 
 // ================= Гости (CRM) =================
 function pkey(ph){const d=String(ph||'').replace(/\D/g,'');return d.length>=10?'7'+d.slice(-10):''}
@@ -642,9 +646,8 @@ function qrPage(){if(typeof qrcode==='undefined'){setTimeout(()=>{if(page==='qr'
  return`<div class="toolbar no-print"><h1>Столы и QR</h1><span class="spacer"></span><button class="btn btn--gold btn--sm" data-print>Распечатать все</button></div>
  <section class="panel no-print"><p style="margin-top:0">Поставьте QR на каждый стол. Гость сканирует — меню открывается с номером его стола, и заказ сразу приходит в «Заказы» и в «Зал».</p>
  <form class="toolbar" id="qrF" style="margin:0"><input class="sel" id="qrB" value="${esc(qrBase())}" style="flex:1 1 260px" aria-label="Адрес сайта"><button class="btn btn--sm btn--ghost">Обновить QR</button></form>
- <p class="hint">Кабинок: ${ZONES.filter(z=>z.kind==='cab').length}, мест на террасе: ${ZONES.filter(z=>z.kind==='ter').length}.</p></section>
- <h2 class="hall-h no-print">Кабинки</h2><div class="qrgrid no-print">${ZONES.filter(z=>z.kind==='cab').map(qrCard).join('')}</div>
- <h2 class="hall-h no-print">Терраса</h2><div class="qrgrid no-print">${ZONES.filter(z=>z.kind==='ter').map(qrCard).join('')}</div>
+ <p class="hint">Кабинок: ${ZONES.filter(z=>z.kind==='cab').length}, столов на 2 этаже: ${ZONES.filter(z=>z.kind==='fl2').length}, мест на террасе: ${ZONES.filter(z=>z.kind==='ter').length}. Всего QR: ${ZONES.length}.</p></section>
+ ${KINDS.map(([k,t])=>`<h2 class="hall-h no-print">${t}</h2><div class="qrgrid no-print">${ZONES.filter(z=>z.kind===k).map(qrCard).join('')}</div>`).join('')}
  <div class="qr-sheet">${ZONES.map(qrCard).join('')}</div>`}
 
 // ================= Отчёты =================
@@ -660,7 +663,7 @@ function reportsPage(){const d=R.data;
  <p class="hint" style="margin:-4px 0 12px">Считаются только оплаченные счета (закрытые в «Зале»). Период: ${R.from===R.to?dmy(R.from):dmy(R.from)+' — '+dmy(R.to)}.</p>
  ${d.byDay.length>1?`<section class="panel"><h2>По дням</h2>${bars(d.byDay.map(x=>({label:dmy(x.day).slice(0,5),value:x.revenue})))}</section>`:''}
  <div class="grid2"><section class="panel"><h2>По оплате</h2>${bars(d.byMethod.map(x=>({label:PAY[x.method]||x.method,value:x.revenue})))}</section>
- <section class="panel"><h2>Кабинки и столы</h2>${bars(d.byZone.map(x=>({label:x.zone.replace('Терраса, ',''),value:x.revenue})))}</section></div>
+ <section class="panel"><h2>Кабинки и столы</h2>${bars(d.byZone.map(x=>({label:x.zone.replace('Терраса, ','Терр. ').replace('2 этаж, ','2 эт. '),value:x.revenue})))}</section></div>
  <section class="panel"><h2>Что берут чаще всего</h2><div class="table-wrap"><table class="table"><tbody>${d.top.map(i=>`<tr><td>${esc(i.name)}</td><td class="num">${i.qty} шт.</td><td class="num">${money(i.revenue)}</td></tr>`).join('')||'<tr><td class="hint">За этот период продаж нет</td></tr>'}</tbody></table></div></section>`}`}
 
 // ================= Настройки =================
@@ -734,9 +737,9 @@ app.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();
  else if(f.id==='svcF'){try{const svc={enabled:$('svcOn').checked,percent:+$('svcP').value};await api('PUT','settings',{service:svc});S.service=svc;U.ok='Обслуживание сохранено';U.err=''}catch(x){U.err=x.message;U.ok=''}renderPage()}
  else if(f.id==='pwF'){try{await api('POST','auth?a=pass',{old:$('pwO').value,new:$('pwN').value});U.ok='Пароль изменён';U.err=''}catch(x){U.err=x.message;U.ok=''}renderPage()}
  else if(f.id==='nbF'){readNb();const z=zoneById(nb.zone);let er='';
-  if(!nb.date)er='Выберите дату';else if(!z)er='Выберите кабинку или стол';else if(z.kind==='ter'&&busyTables(nb.date).has(z.id))er='Этот стол уже занят на эту дату';else if(!nb.guests||nb.guests<1)er='Укажите количество гостей';else if(nb.guests>z.cap)er=`${z.label} — до ${z.cap} гостей`;else if(!nb.name)er='Укажите имя гостя';else if(!phoneOk(nb.phone))er='Проверьте номер телефона';
+  if(!nb.date)er='Выберите дату';else if(!z)er='Выберите кабинку или стол';else if(z.kind!=='cab'&&busyTables(nb.date).has(z.id))er='Этот стол уже занят на эту дату';else if(!nb.guests||nb.guests<1)er='Укажите количество гостей';else if(nb.guests>z.cap)er=`${z.label} — до ${z.cap} гостей`;else if(!nb.name)er='Укажите имя гостя';else if(!phoneOk(nb.phone))er='Проверьте номер телефона';
   nbErr=er;$('nbErr').textContent=er;if(er)return;
-  const rec={cab:z.kind==='cab'?+z.id.slice(1):4,table:z.kind==='cab'?null:z.id,zone:z.label,date:nb.date,time:nb.time,guests:nb.guests,name:nb.name,phone:nb.phone,note:nb.note,status:'confirmed',src:'admin'};
+  const rec={cab:z.kind==='cab'?+z.id.slice(1):z.kind==='fl2'?11:4,table:z.kind==='cab'?null:z.id,zone:z.label,date:nb.date,time:nb.time,guests:nb.guests,name:nb.name,phone:nb.phone,note:nb.note,status:'confirmed',src:'admin'};
   const btn=f.querySelector('button[type=submit]');btn.disabled=true;
   try{await api('POST','bookings',rec);nb={...nb,zone:'',name:'',phone:'',note:'',guests:4};bkDate=rec.date;bkView='list';nbErr='';await poll();renderPage()}catch(x){btn.disabled=false;nbErr='Не сохранилось: '+x.message;$('nbErr').textContent=nbErr}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});

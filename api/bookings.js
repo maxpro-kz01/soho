@@ -23,6 +23,9 @@ export async function POST(req) {
   if (!staff && date < today()) return bad('Дата уже прошла');
   if (!(guests >= 1 && guests <= 200)) return bad('Неверное количество гостей');
   if (!name || !phoneKey(phone)) return bad('Укажите имя и телефон');
+  // Терраса на ремонте: гости с сайта её не бронируют (сотрудник при необходимости может)
+  if (!staff && cab === 4) return bad('Терраса пока на ремонте — выберите другое место');
+  if (table && !/^(F\d{1,2}|Д\d|\d{1,2})$/.test(table)) return bad('Неизвестный стол');
   if (table) {
     const busy = await sql`SELECT 1 FROM bookings WHERE table_id = ${table} AND date = ${date}
       AND status = ANY(${LIVE}) LIMIT 1`;

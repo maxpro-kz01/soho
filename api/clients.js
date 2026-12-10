@@ -1,9 +1,10 @@
 // Карточка гостя в CRM: создать или обновить (PUT ?id=7XXXXXXXXXX)
-import { sql, json, bad, body, str, int, isAdmin, phoneKey } from './_lib.js';
+import { sql, json, bad, body, str, int, need, phoneKey, q } from './_lib.js';
 
 export async function PUT(req) {
-  if (!isAdmin(req)) return bad('Нужен вход в админку', 401);
-  const id = phoneKey(new URL(req.url).searchParams.get('id'));
+  const { err } = await need(req);
+  if (err) return err;
+  const id = phoneKey(q(req, 'id'));
   const b = await body(req);
   if (!id || !b) return bad('Неверные данные');
   const name = str(b.name, 80);

@@ -1,19 +1,26 @@
-// Брони: гость или администратор создаёт (POST), администратор меняет статус и сумму чека (PATCH)
-import { sql, json, bad, body, str, int, isAdmin, phoneKey } from './_lib.js';
+// Брони: занятые столы для гостей (GET), заявка гостя или запись сотрудником (POST), статус и чек (PATCH)
+import { sql, json, bad, body, str, int, auth, need, phoneKey, q, today } from './_lib.js';
 
 const STATUSES = ['new', 'confirmed', 'arrived', 'cancel'];
 const LIVE = ['new', 'confirmed', 'arrived'];
 
+// Только стол и дата — без имён и телефонов
+export async function GET() {
+  const rows = await sql`SELECT table_id, date::text AS date FROM bookings
+    WHERE table_id IS NOT NULL AND date >= ${today()} AND status IN ('new','confirmed','arrived')`;
+  return json(rows.map((r) => ({ table: r.table_id, date: r.date, status: 'confirmed' })));
+}
+
 export async function POST(req) {
   const b = await body(req);
   if (!b) return bad('Пустой запрос');
-  const admin = isAdmin(req);
+  const staff = await auth(req);
   const cab = int(b.cab), guests = int(b.guests);
   const zone = str(b.zone, 80), date = str(b.date, 10), time = str(b.time, 5);
   const name = str(b.name, 80), phone = str(b.phone, 30), table = b.table ? str(String(b.table), 10) : null;
-  if (!(cab >= 1 && cab <= 20) || !zone) return bad('Не выбрана кабинка или стол');
+  if (!(cab >= 1 && cab <= 30) || !zone) return bad('Не выбрана кабинка или стол');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return bad('Неверная дата или время');
-  if (!admin && date < new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10)) return bad('Дата уже прошла');
+  if (!staff && date < today()) return bad('Дата уже прошла');
   if (!(guests >= 1 && guests <= 200)) return bad('Неверное количество гостей');
   if (!name || !phoneKey(phone)) return bad('Укажите имя и телефон');
   if (table) {
@@ -21,8 +28,8 @@ export async function POST(req) {
       AND status = ANY(${LIVE}) LIMIT 1`;
     if (busy.length) return bad('Этот стол уже занят на выбранную дату', 409);
   }
-  const status = admin && b.status === 'confirmed' ? 'confirmed' : 'new';
-  const src = admin && b.src === 'admin' ? 'admin' : 'client';
+  const status = staff && b.status === 'confirmed' ? 'confirmed' : 'new';
+  const src = staff && b.src === 'admin' ? 'admin' : 'client';
   const rows = await sql`INSERT INTO bookings (cab, table_id, zone, date, time, guests, name, phone, note, status, src, ts)
     VALUES (${cab}, ${table}, ${zone}, ${date}, ${time}, ${guests}, ${name}, ${phone}, ${str(b.note, 400)},
             ${status}, ${src}, ${Date.now()})
@@ -31,8 +38,9 @@ export async function POST(req) {
 }
 
 export async function PATCH(req) {
-  if (!isAdmin(req)) return bad('Нужен вход в админку', 401);
-  const id = int(new URL(req.url).searchParams.get('id'));
+  const { err } = await need(req);
+  if (err) return err;
+  const id = int(q(req, 'id'));
   const b = await body(req);
   if (!(id > 0) || !b) return bad('Неверные данные');
   if (b.status !== undefined) {

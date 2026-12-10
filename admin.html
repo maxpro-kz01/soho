@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f1b16">
+<title>SOHO — админка</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="/js/qrcode.js" defer></script>
+<style>
+/* Админка SOHO: устройство как у Croissant (меню разделов сверху, доска заказов, зал, смена, отчёты), цвета SOHO */
+:root{--bg:#f7f3ec;--card:#fff;--ink:#1f1b16;--soft:#4a4238;--mute:#6e665a;--line:rgba(31,27,22,.13);--gold:#9a7431;--gold-d:#7a5a22;--gold-l:#d9b46a;--cream:#efe7da;--on:#fff;--ok:#2f7d4f;--bad:#9b1c2c;--display:'Cormorant Garamond',Georgia,serif;--body:'Manrope',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font:15px/1.45 var(--body);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--gold-d)}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.1;margin:0}
+.adm{min-height:100dvh}
+.adm-nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;padding:8px 12px;background:var(--ink);color:var(--on);overflow-x:auto;scrollbar-width:none}
+.adm-nav::-webkit-scrollbar{display:none}
+.adm-nav .brand{font:700 22px/1 var(--display);margin-right:8px;flex:none;color:var(--gold-l);letter-spacing:.02em}
+.adm-nav a,.adm-nav button{flex:none;min-height:38px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;color:var(--on);background:none;border:0}
+.adm-nav a.active{background:var(--gold-l);color:var(--ink)}
+.adm-nav .spacer{flex:1}
+.adm-nav .cnt{min-width:20px;height:20px;border-radius:10px;background:#c0392b;color:#fff;font-size:12px;display:inline-grid;place-items:center;padding:0 5px}
+.adm-main{padding:16px;max-width:1280px;margin:0 auto}
+.adm h1{font-size:34px}
+.adm h2{font-size:24px;margin-bottom:10px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px}
+.toolbar .spacer{flex:1}
+.panel{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);margin-bottom:14px}
+.hint{color:var(--mute);font-size:13px}
+.err{color:var(--bad);font-weight:600;margin:8px 0}
+.ok-note{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#eaf6ee;color:#1f6b37;font-weight:600}
+.warn-note{margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#fdecec;color:var(--bad);font-weight:600}
+.live{width:10px;height:10px;border-radius:50%;background:#b9a89a;flex:none}
+.live[data-on=true]{background:var(--ok);box-shadow:0 0 0 4px rgba(47,125,79,.2)}
+.btn{min-height:42px;padding:0 18px;border-radius:999px;border:0;background:var(--ink);color:var(--on);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn--gold{background:var(--gold);color:#fff}
+.btn--ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn--bad{background:#fff;color:var(--bad);box-shadow:inset 0 0 0 1.5px #e9c6cb}
+.btn--sm{min-height:34px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:default}
+.sel{min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff}
+.field{display:grid;gap:6px;margin-top:10px;font-size:14px;font-weight:600}
+.field input,.field select,.field textarea{min-height:42px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:400;width:100%}
+.check{display:flex;align-items:center;gap:8px;min-height:42px;font-weight:600}
+.check input{width:20px;height:20px;accent-color:var(--gold)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table{width:100%;border-collapse:collapse;font-size:14px}
+.table th,.table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.table th{font-size:12px;color:var(--mute)}
+.num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:16px;padding:14px;box-shadow:0 0 0 1px var(--line)}
+.kpi b{display:block;font:700 30px/1.1 var(--display)}
+.kpi span{font-size:13px;color:var(--mute)}
+/* Доска заказов */
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;align-items:start}
+.col h2{display:flex;align-items:center;justify-content:space-between;font-size:22px}
+.col__n{min-width:26px;height:26px;display:inline-grid;place-items:center;border-radius:13px;background:var(--ink);color:var(--gold-l);font:700 13px var(--body)}
+.ord{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 0 0 1px var(--line);display:grid;gap:8px}
+.ord--fresh{animation:flash 1.6s ease-out}
+@keyframes flash{from{box-shadow:0 0 0 3px var(--gold);background:#fbf3e2}}
+.ord__kind{justify-self:start;padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;letter-spacing:.02em;text-transform:uppercase;background:var(--ink);color:var(--gold-l)}
+.ord__kind--t{background:#2f5d50;color:#fff}
+.ord__head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ord__num{font:700 24px var(--display)}
+.ord__items{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px}
+.ord__items small{color:var(--mute)}
+.ord__meta{font-size:13px;color:var(--soft);margin:0}
+.ord__actions{display:flex;flex-wrap:wrap;gap:8px}
+.paid-badge,.unpaid-badge{display:inline-block;margin-left:4px;padding:2px 10px;border-radius:999px;font-weight:700;font-size:13px}
+.paid-badge{background:#e3f4e8;color:#1f6b37}
+.unpaid-badge{background:#fdecec;color:var(--bad)}
+/* Зал */
+.hall-h{margin:18px 0 10px;font-size:22px}
+.hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+button.tbl{font:inherit;color:inherit;text-align:left;border:0;width:100%;border-radius:16px;padding:14px;background:#fff;box-shadow:0 0 0 1px var(--line);min-height:120px;display:grid;align-content:start;gap:6px}
+button.tbl:disabled{cursor:default}
+button.tbl.tbl--busy{background:#f6e6c4;box-shadow:0 0 0 2px var(--gold);cursor:pointer}
+.tbl__n{font:700 30px/1 var(--display)}
+.tbl ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:13px}
+.tbl li{display:flex;justify-content:space-between;gap:8px}
+.tbl__pay{margin-top:6px;font-weight:800;color:var(--gold-d)}
+.tbl__bk{font-size:12px;color:var(--gold-d);font-weight:700}
+/* Счёт и окна */
+.pop{position:fixed;inset:0;z-index:60;background:rgba(31,27,22,.55);display:grid;place-items:start center;overflow-y:auto;padding:24px 12px}
+.bill{width:100%;max-width:440px;background:#fffdf8;border-radius:20px;padding:22px;box-shadow:0 20px 60px -20px rgba(0,0,0,.5)}
+.bill__brand{font:700 28px var(--display);text-align:center;color:var(--gold-d)}
+.bill__title{font:700 22px var(--display);text-align:center}
+.bill__sub{text-align:center;color:var(--mute);font-size:13px;margin-bottom:12px}
+.bill__lines{list-style:none;margin:0;padding:12px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);display:grid;gap:6px;font-size:14px}
+.bill__row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.bill__sum{padding:10px 0;display:grid;gap:6px;font-size:14px}
+.bill__pct{display:inline-flex;align-items:center;gap:4px}
+.bill__pct input{width:56px;min-height:32px;border-radius:8px;border:1.5px solid var(--line);padding:0 6px;text-align:right}
+.bill__total{display:flex;justify-content:space-between;font:700 24px var(--display);border-top:1px solid var(--ink);padding-top:10px}
+.bill__actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.paybox__opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.paybox__opt{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:800}
+.paybox__opt.is-on{background:var(--ink);color:var(--gold-l);border-color:var(--ink)}
+.modal{width:100%;max-width:640px;background:#fffdf8;border-radius:20px;padding:20px}
+/* Отчёты */
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:110px 1fr 110px;align-items:center;gap:10px;font-size:13px}
+.bar i{display:block;height:16px;border-radius:8px;background:var(--gold);min-width:2px}
+/* Меню */
+.row-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row-item:last-child{border-bottom:0}
+.row-item .grow{flex:1}
+.off{opacity:.5}
+.row-thumb{flex:none;width:48px;height:48px;border-radius:10px;background:var(--cream);overflow:hidden;display:grid;place-items:center;font-size:20px;border:0;padding:0}
+.row-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.switch{position:relative;width:46px;height:26px;border-radius:13px;background:#cbbdb1;flex:none;border:0;padding:0;transition:background .2s}
+.switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch[aria-checked=true]{background:var(--ok)}
+.switch[aria-checked=true]::after{transform:translateX(20px)}
+.cat-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cat-h h2{margin:0;flex:1}
+.imgf{display:flex;gap:12px;align-items:center}
+.imgf__pv{width:96px;height:96px;border-radius:14px;background:var(--cream);overflow:hidden;display:grid;place-items:center;flex:none;font-size:30px}
+.imgf__pv img{width:100%;height:100%;object-fit:cover}
+.saved{font-size:13px;font-weight:700;color:var(--ok)}
+/* QR */
+.qrgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.qr-card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 0 0 1px var(--line);display:grid;gap:6px;justify-items:center;text-align:center}
+.qr-card img{width:100%;max-width:200px;image-rendering:pixelated}
+.qr-card b{font:700 20px var(--display)}
+.qr-card small{font-size:11px;color:var(--mute);word-break:break-all}
+.qr-sheet{display:none}
+/* Брони и гости */
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.seg button{min-height:36px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--gold-l);border-color:var(--ink)}
+.ocard{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 0 0 1px var(--line);border-left:4px solid var(--gold)}
+.ocard.st-new{border-left-color:#c0392b}.ocard.st-cancel{opacity:.55;border-left-color:#bbb}.ocard.st-arrived{border-left-color:var(--ok)}
+.ocard header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ocard header b{font:700 22px var(--display)}
+.badge{font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;background:var(--cream)}
+.st-new .badge{background:#c0392b;color:#fff}
+.ocard .meta{font-size:13px;color:var(--mute);margin:4px 0 8px}
+.ocard ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ocard li span{display:inline-block;width:26px}
+.onote{background:var(--cream);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button,.acts a{min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;color:var(--ink)}
+.acts .pri{background:var(--ink);color:var(--gold-l);border-color:var(--ink)}
+.acts .bad{color:var(--bad)}
+.chk{display:flex;gap:8px;align-items:end;margin-top:8px}
+.chk label{display:grid;gap:4px;font-size:13px;font-weight:600;flex:1}
+.chk input{min-height:38px;border-radius:10px;border:1.5px solid var(--line);padding:0 10px}
+.chk button{min-height:38px;border-radius:10px;border:0;background:var(--ink);color:#fff;font-weight:700;padding:0 12px}
+.datebar{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.datebar button,.datebar input{min-height:38px;border-radius:10px;border:1.5px solid var(--line);background:#fff;padding:0 12px;font-weight:700}
+.empty2{padding:22px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--mute);text-align:center}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px var(--line);margin-top:10px}
+.form label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.form .full{grid-column:1/-1}
+.form input,.form select,.form textarea{min-height:42px;border-radius:12px;border:1.5px solid var(--line);padding:8px 10px;background:#fff;font-weight:400;width:100%}
+.form textarea{min-height:70px}
+.form .go{min-height:48px;border-radius:999px;border:0;background:var(--gold);color:#fff;font-weight:800}
+.tscroll{overflow-x:auto;border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+.tmap{position:relative;width:720px}
+.tmap img{display:block;width:100%}
+.tb{position:absolute;border:2px solid transparent;border-radius:8px;background:rgba(154,116,49,.12)}
+.tb.rnd{border-radius:999px}
+.tb[aria-pressed=true]{border-color:var(--gold);background:rgba(154,116,49,.45)}
+.tb.busy{background:rgba(192,57,43,.45);cursor:not-allowed}
+.crmtop{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.crmtop input,.crmtop select{min-height:42px;border-radius:999px;border:1.5px solid var(--line);padding:0 14px;background:#fff;flex:1 1 200px}
+.crmtop button,.crmtop a{min-height:42px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;padding:0 16px;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.crmtop .pri{background:var(--ink);color:var(--gold-l);border-color:var(--ink)}
+.crmtop .wa{background:#167a42;color:#fff;border-color:#167a42}
+.cli{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:#fff;border:0;border-radius:14px;padding:12px;margin-bottom:8px;box-shadow:0 0 0 1px var(--line)}
+.cli .av{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--gold-l);display:grid;place-items:center;font:700 20px var(--display)}
+.cli small{display:block;color:var(--mute);font-size:13px}
+.cli .r{text-align:right;font-size:13px;color:var(--mute)}
+.cli .r b{color:var(--ink);font-size:15px}
+.tg{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;background:var(--cream);vertical-align:middle}
+.tg.vip{background:var(--gold-l)}.tg.black{background:#222;color:#fff}.tg.reg{background:#dff0e5}.tg.new{background:#e5eefc}.tg.lost{background:#f3e3e3}.tg.bd{background:#fbe7f1}
+.hist{list-style:none;margin:0;padding:0;background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--line)}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.hist li:last-child{border-bottom:0}
+.hist span{font-size:12px;color:var(--mute)}
+.seg2{display:flex;gap:6px}
+.seg2 button{min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:13px}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:var(--gold-l)}
+/* Вход */
+.login{min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--ink)}
+.login form{width:100%;max-width:360px;background:#fffdf8;border-radius:24px;padding:26px;display:grid;gap:4px}
+.login .logo{justify-self:center;border:1.5px solid var(--gold);color:var(--gold);padding:4px 14px;display:grid;justify-items:center;margin-bottom:6px}
+.login .logo b{font:700 30px/1 var(--display)}
+.login .logo span{font-size:10px;letter-spacing:.3em}
+@media (max-width:1100px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+ .adm-main{padding:12px 10px}.adm h1{font-size:28px}
+ .board{grid-template-columns:1fr}
+ .hall{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ button.tbl{padding:10px}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kpi b{font-size:22px}
+ .panel{padding:12px}
+ .toolbar .sel,.toolbar input{flex:1 1 140px}
+ .form{grid-template-columns:1fr}
+ .bar{grid-template-columns:80px 1fr 90px}
+}
+@media print{
+ .adm-nav,.no-print{display:none!important}
+ body,.adm,.adm-main{background:#fff;padding:0}
+ body.print-qr .adm-main>:not(.qr-sheet){display:none!important}
+ body.print-qr .qr-sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+ .qr-sheet .qr-card{break-inside:avoid;border:2px solid #000;border-radius:16px;padding:18px;box-shadow:none}
+ .qr-sheet .qr-card img{max-width:300px}
+ body.print-bill .adm{display:none}
+ body.print-bill .pop{position:static;background:none;padding:0}
+ body.print-bill .bill{box-shadow:none;max-width:80mm;padding:0}
+}
+</style>
+</head>
+<body>
+<div id="app" class="adm"></div>
+<script>
+{
+const K='kitchen',B='bar';
+const C=[
+{id:'salads',g:K,t:'Салаты',i:[
+['Салат со страчателлой','с томатами',2890],['Салат с баклажанами','в азиатской заправке',2890],['Фермерский салат с брынзой','брокколи, цветная капуста, микс салат, черри',3300],['Салат с ростбифом','в медово-горчичной заправке',3890],['Тёплый салат с лососем','сыр ряженка, авокадо',4800],['Тёплый салат с морепродуктами','микс салат, унаги соус',4800],['Тёплый салат с хрустящей брынзой','брынза, шампиньоны, лук, микс салат, унаги соус',3390],['Греческий','с пряным винегретом',2890],['Цезарь с курицей','с чипсами из хлеба',3290],['Салат из груш с горгонзолой','и грецкими орехами',4390,'','n'],['Салат с тунцом','с фасолью и криспи луком',3890],['Салат с рукколой и креветками','с сыром пармезан',3490],['Тёплый салат с курицей','в азиатской заправке, мандарин',3300],['Тёплый салат с телятиной','в азиатской заправке',3900],['Корейский острый салат','из баранины / из рыбы / из огурцов на выбор',2890,'','s']]},
+{id:'soups',g:K,t:'Супы',i:[
+['Уха из сёмги','',2800],['Рамен','с курицей / говядиной / сыром на выбор',2800],['Том ям','с морепродуктами',4490,'','s'],['Окрошка','сезонное блюдо',1900,'','z'],['Шорпа из баранины','',2800],['Солянка','',3290],['Чечевичный','',2200],['Пельмени','',1900]]},
+{id:'pasta',g:K,t:'Паста',i:[
+['Паста болоньезе','',3800],['Паста с курицей Альфредо','в сливочном соусе',3800],['Паста с морепродуктами','',4290],['Паста с лососем','и соусом биск',4290],['Паста с томлёной говядиной','',3800]]},
+{id:'snacks',g:K,t:'Закуски',i:[
+['Poke bowl с курицей','с азиатским соусом',2800,'','n'],['Poke bowl с говядиной','с соусом бульгоги',2800,'','n'],['Poke bowl с лососем','с соусом унаги',3800,'','n'],['Грибочки с сыром','шампиньоны, сыр сулугуни',3500,'','n'],['Рулетики с баклажаном','по-грузински',4300,'','n'],['Брускетта с лососем','и авокадо',3890],['Брускетта с ростбифом','и соусом сальса',3300],['Брускетта с баклажаном','и страчателлой',3300],['Гарлики','из чёрного хлеба, соус тартар',1200],['Костный мозг','с соусом сальса и питой',2800],['Тако','с ростбифом и сметаной',3690],['Вителло тоннато','ростбиф, вителло соус',4800],['Кесадилья с курицей','куриное филе с овощами в тортилье',3300],['Кавказская нарезка','из сезонных овощей',3500],['Бараньи семечки','жареные бараньи рёбрышки',2000],['Пивные креветки','с чесноком и укропом',4000],['Сельдь с картофелем','гарлики, селёдка, корнишоны, картофельные дольки',3300],['Ассорти из разносолов','патиссон, квашеная капуста, корнишон, маслины, маринованные грибы и черри, кинза',3600],['Крылышки','в медовом соусе',3300],['Рулетики из лосося','с фирменной заправкой',4800],['Сет из чебуреков','со сметаной и соусом сальса',3300],['Мини-самса с кониной','5 шт',3800],['Мини-самса с грибами и костным мозгом','5 шт',3800],['Хычины','с зелёным луком',2000],['Хачапури','по-аджарски',2890],['Винное плато','творожный сыр в лаваше, йогуртовый сыр, пармезан, козий сыр, салями, вяленая говядина, орехи, мёд',12000],['Пивной сет','охотничьи сосиски, чипсы из лаваша, наггетсы, гарлики, луковые кольца, соус тартар, кетчуп',6000],['Большой пивной сет','охотничьи сосиски, крылышки, сырные палочки, гарлики, пивные креветки, жареные фисташки, луковые кольца, соус тартар, кетчуп',12000]]},
+{id:'hot',g:K,t:'Горячие блюда',i:[
+['Стейк Рибай','микс салат, соус жу',7690],['Стейк Тибон','микс салат, соус жу',7690],['Стейк из курицы','булгур, пармезан',3890],['Филе миньон','шпинат, соус порто',6300],['Медальоны','со сливочно-грибным соусом',6300],['Медальоны с пастой','в сливочном соусе',6490,'','n'],['Кофте по-турецки','котлеты, рис, фри, маринованный лук, лаваш',4290,'','n'],['Говяжий брискет','трюфельное пюре, соус жу',5300],['Говядина с овощами','в грузинских специях',3900],['Бефстроганов','с картофельным кремом',3590],['Мясо по-монгольски','бон-филе, восточный соус',3800,'','n'],['Ребро коня','гарнир — стейк из капусты',4600],['Казан-кебаб порционный','баранина и картошка',4290],['Хрустящий сазан','в азиатской заправке, гарнир рис',3600],['Хрустящий судак','в азиатском кисло-сладком соусе',4290,'','n'],['Лосось по-французски','с соусом бёр блан',6900],['Фрикасе','с картофельным кремом',3900],['Курица терияки с рисом','',3300],['Тажин с мясом в лепёшке «Марракеш»','с черносливом, нутом',4290,'','n'],['Жареный рамен','с курицей / говядиной на выбор',3300],['Классический чизбургер','с картофелем фри',2500]]},
+{id:'grill',g:K,t:'Мангал',i:[
+['Баранина на мангале','две штуки, лук, пита, соус',3890],['Люля-кебаб на мангале','две штуки, лук, пита, соус',3890],['Окорочка на мангале','две штуки, лук, пита, соус',3890],['Окорочка барбекю на мангале','лук, пита, соус',4000],['Шампиньоны на мангале','два вида лука, пита, соус',2800]]},
+{id:'pizza',g:K,t:'Пицца',i:[
+['Неаполитано с томатами','',3600],['Неаполитано с салями','',3600],['Неаполитано с лососем','',3900],['Неаполитано с ростбифом','',3600],['Неаполитано с цыплёнком','',3600],['Неаполитано с грушей и горгонзолой','',4390,'','n'],['Неаполитано с креветками','',3900],['Неаполитано болоньезе','',3600],['Неаполитано с двойным сыром','',3600],['Неаполитано жгучая','',3600,'','s']]},
+{id:'rolls',g:K,t:'Роллы',i:[
+['Лосось, огурец, кимчи майо','',3090,'','s'],['Угорь, огурец, кимчи майо','',3090,'','s'],['Лосось, кунжут','авокадо и спайси соус',3090],['Тунец, огурец, лук криспи','кимчи майо, кунжут',3090,'','s'],['Филадельфия','сёмга, огурец, креметте',3090],['Цезарь ролл','запечённый / жареный',3090],['Кимпаб','',3090],['Филадельфия опалённая','сёмга, огурец, креметте, унаги соус, карамель',3090],['Дракон с карамелью','угорь, креметте, огурец, унаги соус',3090],['Калифорния с крабом','крабовые палочки, креметте, огурец, икра тобико',3090],['Жареный ролл с угрём','угорь, креметте, рис, огурец',3090],['Жареный ролл с лососем','сёмга, креметте, рис, огурец',3090]]},
+{id:'company',g:K,t:'Блюда на компанию',n:'Большие порции, чтобы петь, танцевать и угощаться вместе с друзьями.',i:[
+['Гриль плато','овощи гриль, картофельные дольки, стейк из курицы, бон-филе, тибон, микс салат, два вида соуса',29900],['Большое плато ассорти','овощи гриль, картофельные дольки, стейк из курицы, бон-филе, рибай, тибон, микс салат, костный мозг, стейк из сёмги, два вида соуса',38900],['Мясное ассорти на хоспере','куриный рулет, брискет, ребро коня, баранина с овощами, стейк из капусты, картофель на углях, микс салат, овощи гриль, два вида соуса',28000],['Плато из шашлыков','баранина, кийма, окорочка, филе курицы, рулет из баранины, овощи гриль, пита, лаваш, лук, два чесночных соуса',25000],['Большое плато из шашлыков','баранина, кийма, окорочка, филе курицы, рулет из баранины, овощи гриль, пита, лаваш, лук, два чесночных соуса',35000],['Мясное ассорти','казы, язык, жая',10000],['Куырдак','',25000],['Казан-кебаб','баранина, картофель',25000],['Сет из роллов','Филадельфия, Дракон, лосось-огурец-кимчи майо, жареный ролл с угрём',12000],['Сет из брускет','с баклажаном, с гуакамоле, с ростбифом, с лососем',12000],['Ассорти из жареных рыб','мойва, сазан, сом, судак, картофельные дольки, красный лук, соус свит чили',15000],['Фруктовое ассорти','из сезонных фруктов',15000]]},
+{id:'bread',g:K,t:'Из печи',i:[
+['Тартин','с орегано и кунжутом',890],['Чёрный хлеб','с орехами',890],['Пита','',1200],['Чесночный хлеб','',1500],['Хлебная корзина','',1800]]},
+{id:'desserts',g:K,t:'Десерты',i:[['Чизкейк испанский','',2400],['Мороженое в ассортименте','',1800]]},
+{id:'tea',g:B,t:'Чай',i:[
+['Чёрный Earl Grey','',800],['Зелёный чай','',800],['Фруктовый чай','',2890],['Марокканский','',2890],['Цитрусовый с мятой','',2890],['Облепиховый','',2890],['Имбирный','',2890]]},
+{id:'drinks',g:B,t:'Напитки',i:[
+['Turan минеральная вода','стекло',1600,'0,5 л'],['Coca-Cola','стекло',1090,'0,25 л'],['Coca-Cola / Sprite','',1380,'1 л'],['Сок в ассортименте','',1860,'1 л'],['Фреш','апельсиновый / в ассортименте',2500,'0,25 л'],['Bluemont','',2900,'0,7 л'],['Schweppes','',1400,'0,33 л'],['Gorji','',1600,'0,33 л'],['Borjomi','',1800,'0,33 л'],['Red Bull Energy Drink','',1990,'0,25 л'],['Red Bull Sugarfree','',1990,'0,25 л'],['Red Bull Red Edition','',1990,'0,25 л']]},
+{id:'lemonades',g:B,t:'Лимонады',i:[
+['Классический с огурцом','',3300,'1 л'],['Киви-лайм','',3300,'1 л'],['Манго-маракуйя','',3300,'1 л'],['Ягодный микс','',3300,'1 л'],['Цитрусовый','',3300,'1 л'],['Мохито','',3300,'1 л']]},
+{id:'beer',g:B,t:'Пиво',i:[
+['Разливное SOHO','',1090],['Carlsberg','',1990],['Kronenbourg Blanc','',2490],['Corona Extra','',2890],['Heineken','',1800],['Miller','',1800],['Bud','алкогольный / безалкогольный',1800]]},
+{id:'cocktails',g:B,t:'Коктейли',i:[
+['Bacardi Mojito','',2080],['Martini Fiero Spritz','',2890],['Martini Fiero & Tonic','',2400],['Martini Negroni','',2400],['Bombay & Tonic','',2400],["Dewar's Highball",'',2400],['Cuban Spiced Tonic','',2400],['Havana Club Bitter','',2400],['Margarita','',2690],['Negroni Sbagliato','',2280],['Tequila Red Bull','',4300],['Bacardi Red Bull','',3800],['Whiskey Sour','',2400],['Jager Sour','',2400],['Pina Colada','',2690],['Cosmopolitan','',2500],['Sex on the Beach','',2500],['Tequila Sunrise','',2900],['Mojito Alcohol','',2690],['Cuba Libre','',2400],["Ballantine's Apple Pop",'',2400],['Дайкири','',2400],['Манхэттен','',2400],['Джин-тоник','',2400],['Белый русский','',2400],['Mai Tai','',2400],['Черри бульвардье','',2400],['Clover Club','',2400],['Мартини рояле','',2400],['Палома','',2400],['Россини','',2400],['Белая леди','',2400],['Гарибальди','',2590],['Оргазм XXI века','',2400],['Apple Martini','',2400],['Aperol Spritz','',3500],['Long Island Ice Tea','',2500],['Коктейль шампань','',2400],['Френч-75','',2400],['Смерть в полдень','',2400]]},
+{id:'shots',g:B,t:'Шоты',i:[['Б-52 / Б-53','',2100],['Хиросима','',2100],['Взрыв мозга','',2100],['Камикадзе','',8800]]},
+{id:'aperitif',g:B,t:'Аперитивы',i:[['Martini Fiero','',1590,'100 г'],['Martini Bianco','',1590,'100 г'],['Martini Rosso','',1590,'100 г']]},
+{id:'vodka',g:B,t:'Водка',n:'Цена за 50 г',i:[
+['Elyx','',2500],['Absolut Original','',1680],['Absolut Pears','',1680],['Absolut Mango','',1680],['Absolut Lime','',1680],['Grey Goose','',2800],['Belvedere','',3150],['Mont Blanc','',3000],['Beluga','',2800],['Finlandia','',1890],['Koskenkorva Original','',1380],['Русский Стандарт','',1480],['Arkhangelskaya','',980],['Godunoff','',980],['Мороша Sinevir','',980],['Хортиця Ice','',980],['Qazaq Eli','',980],['Кызылжар','',980]]},
+{id:'whisky',g:B,t:'Виски',n:'Цена за 50 г',i:[
+['Chivas Regal 12 y.o.','шотландский',3590],['Chivas Regal XV 15 y.o.','шотландский',4590],['Chivas Regal 18 y.o.','шотландский',6200],['Chivas Regal 21 y.o.','шотландский',250000],["Ballantine's Finest",'шотландский',1600],["Ballantine's 7 y.o.",'шотландский',2100],['The Deacon','шотландский',3500],["Dewar's White Label",'шотландский',1600],["Dewar's Caribbean 8 y.o.",'шотландский',1800],["Dewar's Japanese 8 y.o.",'шотландский',1800],["Dewar's Portuguese 8 y.o.",'шотландский',1800],["Dewar's 12 y.o.",'шотландский',3200],["Dewar's 15 y.o.",'шотландский',4500],["William Lawson's",'шотландский',1400],['William Lawson Super Spiced','шотландский',1400],['Four Roses Original','бурбон',2300],['Jack Daniels','бурбон',2800],["Jack Daniel's Honey",'бурбон',2800],['Jameson Original','ирландский',2600],['Jameson Orange','ирландский',2600],['Jameson Black Barrel','ирландский',3100],['Jameson Crested','ирландский',3100],['Teeling Small Batch','ирландский',3100],['Teeling Single Malt','ирландский',3800],["The Glenlivet Founder's Reserve",'односолодовый',4200],['The Glenlivet 12 y.o.','односолодовый',4600],['Glenfiddich 12 y.o.','односолодовый',5900],['Aberfeldy 12 y.o.','односолодовый',3500],['Glenmorangie 10 y.o.','односолодовый',4200],['Glenmorangie 12 y.o.','односолодовый',4900],['Macallan 12 y.o.','односолодовый',8100],['Monkey Shoulder','односолодовый',3200]]},
+{id:'cognac',g:B,t:'Коньяк',n:'Цена за 50 г',i:[
+['Martell V.S.','французский',3890],['Martell V.S.O.P.','французский',5900],['Hennessy V.S.','французский',4890],['Ararat 5 y.o.','армянский',1800],['Ararat Coffee / Apricot / Cherry','армянский',2100],['Ararat Akhtamar 10 y.o.','армянский',3200],['Kazakhstan 3*','казахстанский',1100],['Kazakhstan 5*','казахстанский',1500]]},
+{id:'tequila',g:B,t:'Текила',n:'Цена за 50 г',i:[['Olmeca Blanco','',1700],['Olmeca Gold','',1700],['Avion Silver','',3400],['Patron Silver','',3800],['Patron Reposado','',3900]]},
+{id:'rum',g:B,t:'Ром',n:'Цена за 50 г',i:[['Havana Club 3 y.o.','',1500],['Havana Club 7 y.o.','',2490],['Havana Club Cuban Spiced','',1800],["Lamb's Spiced",'',1580],['Bumbu','',3600],['Bacardi Carta Blanca','',1580],['Bacardi Carta Negra','',1580],['Bacardi Spiced','',1580],['Oakheart','',1480]]},
+{id:'gin',g:B,t:'Джин',i:[['Beefeater London Dry','',1600],['Beefeater Pink Strawberry','',1600],['Beefeater Blood Orange','',1600],['Bombay Sapphire','',2200],['Malfy Originale','',3100]]},
+{id:'liqueur',g:B,t:'Ликёры и настойки',n:'Цена за 50 г',i:[['Becherovka','',1400],['Kahlua','',2590],['Malibu Coconut Rum','',2400],['Absinthe','',2590],['Cointreau','',2200],['Baileys','',2100],['Jägermeister','',2200],['Sambuca','',2400],['Campari','',2400],['Blue Curacao','',2000]]},
+{id:'sparkling',g:B,t:'Игристое вино',n:'Цена за бутылку',i:[["Jacob's Creek Chardonnay Pinot Noir",'',17000],["Jacob's Creek Sparkling Moscato",'',17000],["Jacob's Creek Sparkling Rosé",'',17000],['Martini Asti D.O.C.G.','',17000],['Martini Prosecco D.O.C.','',17000],['Moët & Chandon Brut Impérial','',89000],['Moët & Chandon Rosé Impérial','',110000]]},
+{id:'wine',g:B,t:'Винная карта',n:'Цена за бутылку',i:[
+["Jacob's Creek Shiraz Cabernet",'красное · Австралия, полусухое',10000],['Brancott Estate Pinot Noir','красное · Новая Зеландия, сухое',21000],['Campo Viejo Tempranillo','красное · Испания, сухое',12000],['San Valentin','красное · Испания, сухое',21000],['Хванчкара','красное · Грузия, полусладкое',17000],['Киндзмараули','красное · Грузия, полусладкое',12000],['Алазанская долина','красное · Грузия, полусладкое',9000],['Kabuki','красное · Япония, сладкое',10000],
+["Jacob's Creek Sauvignon Blanc",'белое · Австралия, сухое',10000],['Brancott Estate Sauvignon Blanc','белое · Новая Зеландия, сухое',21000],['Campo Viejo Blanco','белое · Испания, сухое',12000],['San Valentin','белое · Испания, полусухое',21000],['Алазанская долина','белое · Грузия, полусладкое',7000],['Твиши','белое · Грузия, полусладкое',15000],['Цинандали','белое · Грузия, сухое кахетинское',9500],['Kabuki','белое · Япония, сладкое',10000]]}
+];
+const PH={salads:10},IMG={'hot-1':'img/hot-1.jpg'},BIG={'hot-1':'img/tbone.jpg'};
+const CABS=[
+{id:1,name:'Кабинка 1',cap:15,img:'img/kabinka1.png',photo:'img/kabinka1-photo.jpg',sub:'Диван, стол на 12 + 3 доп. места, телевизор, рядом караоке-комната'},
+{id:2,name:'Кабинка 2',cap:8,img:'img/kabinka2.png',photo:'img/kabinka2-photo.jpg',sub:'Уютный зал: стёганый диван, стол, телевизор, подсветка'},
+{id:3,name:'Кабинка 3',cap:22,img:'img/kabinka3.png',photo:'img/kabinka3-photo.jpg',sub:'Банкетный зал: длинный стол, 4 люстры, фотозона'},
+{id:5,name:'Кабинка 4',cap:16,img:'img/kabinka4.png',photo:'img/kabinka4-photo.jpg',sub:'Большой зал: угловой диван, Г-образный стол, место для танцев'},
+{id:6,name:'Кабинка 5',cap:10,sub:'Отдельная кабинка'},
+{id:7,name:'Кабинка 6',cap:10,sub:'Отдельная кабинка'},
+{id:8,name:'Кабинка 7',cap:10,sub:'Отдельная кабинка'},
+{id:9,name:'Кабинка 8',cap:10,sub:'Отдельная кабинка'},
+{id:10,name:'Кабинка 9',cap:10,sub:'Отдельная кабинка'},
+{id:4,name:'Терраса',cap:90,img:'img/terrasa.png',sub:'4 дивана, 13 столов — выберите стол на плане',terrace:true}];
+const PL={"x": 50, "y": 192, "w": 1200, "h": 488},pc=(v,o,s)=>((v-o)/s*100).toFixed(2)+'%';
+const TT=[{"id": "Д1", "cap": 8, "label": "диван Д1", "x": 114, "y": 258, "w": 150, "h": 126}, {"id": "Д2", "cap": 8, "label": "диван Д2", "x": 286, "y": 258, "w": 142, "h": 126}, {"id": "Д3", "cap": 8, "label": "диван Д3", "x": 447, "y": 258, "w": 137, "h": 126}, {"id": "Д4", "cap": 8, "label": "диван Д4", "x": 600, "y": 258, "w": 143, "h": 126}, {"id": "4", "cap": 2, "label": "стол №4", "x": 213, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "5", "cap": 2, "label": "стол №5", "x": 317, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "6", "cap": 2, "label": "стол №6", "x": 422, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "7", "cap": 2, "label": "стол №7", "x": 526, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "8", "cap": 2, "label": "стол №8", "x": 631, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "9", "cap": 2, "label": "стол №9", "x": 735, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "10", "cap": 2, "label": "стол №10", "x": 840, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "11", "cap": 2, "label": "стол №11", "x": 944, "y": 418, "w": 96, "h": 48, "rnd": true}, {"id": "1", "cap": 6, "label": "стол №1", "x": 183, "y": 506, "w": 136, "h": 100}, {"id": "2", "cap": 6, "label": "стол №2", "x": 401, "y": 506, "w": 136, "h": 100}, {"id": "3", "cap": 6, "label": "стол №3", "x": 595, "y": 506, "w": 136, "h": 100}, {"id": "12", "cap": 4, "label": "стол №12", "x": 795, "y": 268, "w": 100, "h": 100}, {"id": "13", "cap": 4, "label": "стол №13", "x": 1098, "y": 272, "w": 100, "h": 92}, {"id": "14", "cap": 4, "label": "стол №14", "x": 1098, "y": 404, "w": 100, "h": 92}, {"id": "15", "cap": 4, "label": "стол №15", "x": 795, "y": 522, "w": 100, "h": 100}, {"id": "16", "cap": 4, "label": "стол №16", "x": 945, "y": 522, "w": 100, "h": 100}, {"id": "17", "cap": 4, "label": "стол №17", "x": 1090, "y": 522, "w": 100, "h": 100}];
+
+
+// ================= общее =================
+const $=id=>document.getElementById(id),app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₸';
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const TZ='Asia/Qyzylorda';
+const fmt=(o,ts)=>{try{return new Intl.DateTimeFormat('ru-RU',{timeZone:TZ,...o}).format(new Date(ts))}catch(e){return new Date(ts).toLocaleString()}};
+const hm=ts=>fmt({hour:'2-digit',minute:'2-digit'},ts);
+const dt=ts=>fmt({day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'},ts);
+const dayOf=ts=>new Date(ts+5*3600e3).toISOString().slice(0,10);
+const today=()=>dayOf(Date.now());
+const shiftDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const dmy=d=>d?d.split('-').reverse().join('.'):'';
+const phoneOk=p=>String(p||'').replace(/\D/g,'').length>=10;
+function times(){const o=[];for(let m=14*60;m<=25*60+30;m+=30){const h=Math.floor(m/60)%24,mm=m%60;o.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'))}return o}
+const ZONES=[...CABS.filter(c=>!c.terrace).map(c=>({id:'K'+c.id,label:c.name,short:c.name.replace('Кабинка ',''),cap:c.cap,kind:'cab'})),...TT.map(s=>({id:s.id,label:'Терраса, '+s.label,short:s.id,cap:s.cap,kind:'ter'}))];
+const zoneById=id=>ZONES.find(z=>z.id===id);
+const zoneOptions=sel=>`<optgroup label="Кабинки">${ZONES.filter(z=>z.kind==='cab').map(z=>`<option value="${z.id}" ${z.id===sel?'selected':''}>${esc(z.label)}</option>`).join('')}</optgroup><optgroup label="Терраса">${ZONES.filter(z=>z.kind==='ter').map(z=>`<option value="${z.id}" ${z.id===sel?'selected':''}>${esc(z.label.replace('Терраса, ',''))}</option>`).join('')}</optgroup>`;
+const PAY={kaspi:'Kaspi',halyk:'Halyk (Народный)',cash:'Наличные'};
+
+// ================= связь с сервером =================
+let tok=null;try{tok=localStorage.getItem('soho-staff')}catch(e){}
+async function api(method,path,data){
+ const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:data?JSON.stringify(data):undefined});
+ const j=await r.json().catch(()=>({}));
+ if(r.status===401&&!path.startsWith('auth?a=login')){logout('Сессия закончилась — войдите снова');throw new Error('Войдите снова')}
+ if(!r.ok)throw new Error(j.error||('Ошибка сервера '+r.status));
+ return j}
+function logout(msg){tok=null;try{localStorage.removeItem('soho-staff')}catch(e){}S.me=null;clearTimeout(pollT);closePop();renderLogin(msg)}
+
+// ================= состояние =================
+const S={me:null,service:{enabled:true,percent:15},shift:null,orders:[],bookings:[],clients:[],live:false};
+let ORD=[],BK=[],CL=[];
+let pollT=null,seenNew=null,fresh=new Set(),sound=store.get('soho-sound',false);
+const LIVE=['new','confirmed','arrived'];
+async function poll(first){
+ clearTimeout(pollT);
+ try{const d=await api('GET','data');
+  Object.assign(S,d,{live:true});ORD=S.orders;BK=S.bookings;CL=S.clients;
+  const ids=new Set(ORD.filter(o=>o.status==='new').map(o=>o.id));
+  if(seenNew){const nw=[...ids].filter(i=>!seenNew.has(i));if(nw.length){if(sound)beep();nw.forEach(i=>fresh.add(i));setTimeout(()=>{nw.forEach(i=>fresh.delete(i))},2500)}}
+  seenNew=ids;
+  if(first)render();else refresh()}
+ catch(e){S.live=false;const l=document.querySelector('.live');if(l)l.dataset.on=false}
+ if(tok)pollT=setTimeout(poll,document.hidden?20000:5000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok&&S.me)poll()});
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.3,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.55)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+
+// ================= вход =================
+function renderLogin(msg){
+ document.title='SOHO — вход для сотрудников';
+ app.className='login';
+ app.innerHTML=`<form id="loginF"><div class="logo"><b>SoHo</b><span>KARAOKE</span></div><h1 style="text-align:center;margin:4px 0 10px">Вход для сотрудников</h1>
+ <label class="field"><span>Логин</span><input id="lgU" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+ <label class="field"><span>Пароль</span><input id="lgP" type="password" autocomplete="current-password" required></label>
+ <p class="err" id="lgE">${esc(msg||'')}</p><button class="btn btn--gold" style="width:100%">Войти</button>
+ <a href="/" class="hint" style="text-align:center;margin-top:10px">← Вернуться в меню</a></form>`;
+ $('lgU').focus()}
+
+// ================= разделы =================
+const PAGES=[['orders','Заказы','staff'],['hall','Зал','staff'],['shift','Смена','staff'],['book','Брони','staff'],['guests','Гости','staff'],['menu','Меню','admin'],['qr','Столы и QR','admin'],['reports','Отчёты','admin'],['settings','Настройки','admin']];
+const allowed=()=>PAGES.filter(p=>p[2]==='staff'||(S.me&&S.me.role==='admin'));
+let page='orders';
+function route(){const h=location.hash.slice(1)||'orders';page=allowed().some(p=>p[0]===h)?h:'orders'}
+addEventListener('hashchange',()=>{if(!S.me)return;route();closePop();render();scrollTo(0,0)});
+const newOrders=()=>ORD.filter(o=>o.status==='new').length,newBk=()=>BK.filter(b=>b.status==='new').length;
+function navHtml(){const c={orders:newOrders(),book:newBk()};
+ return`<nav class="adm-nav" aria-label="Разделы"><span class="brand">SOHO</span>${allowed().map(([k,t])=>`<a href="#${k}" class="${page===k?'active':''}">${t}${c[k]?`<span class="cnt">${c[k]}</span>`:''}</a>`).join('')}<span class="spacer"></span><a href="/" target="_blank" rel="noopener">Меню гостя ↗</a><button data-logout>Выйти (${esc(S.me.name||S.me.username)})</button></nav>`}
+function render(){
+ if(!S.me){renderLogin();return}
+ app.className='adm';
+ document.title='SOHO — '+(PAGES.find(p=>p[0]===page)||['',''])[1];
+ app.innerHTML=navHtml()+`<div class="adm-main" id="main"></div>`;
+ renderPage()}
+const after={};
+function renderPage(){const m=$('main');if(!m)return;
+ const f={orders:ordersPage,hall:hallPage,shift:shiftPage,book:bookPage,guests:guestsPage,menu:menuPage,qr:qrPage,reports:reportsPage,settings:settingsPage}[page];
+ m.innerHTML=f();if(after[page])after[page]()}
+const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)};
+// После опроса перерисовываем только «живые» разделы и только если человек сейчас ничего не вводит
+function refresh(){const nav=app.querySelector('.adm-nav');if(!nav)return;
+ const t=document.createElement('div');t.innerHTML=navHtml();nav.replaceWith(t.firstChild);
+ if(pop||typing())return;
+ if(page==='orders'||page==='hall'||(page==='book'&&bkView==='list')||(page==='guests'&&!crmOpen&&!crmNew))renderPage()}
+
+// ================= Заказы =================
+const COLS=[['new','Новые'],['preparing','Готовятся'],['ready','Готовы'],['done','Поданы сегодня']];
+const NEXT={new:['preparing','Принять'],preparing:['ready','Готово'],ready:['done','Подано']};
+let ordType=store.get('soho-ordtype','all');
+const kindOf=o=>/^K\d+$/.test(o.zoneId)?'cab':'ter';
+const noShift=()=>S.shift?'':`<p class="warn-note">Смена не открыта — гостей нельзя будет рассчитать. <a href="#shift">Открыть смену</a></p>`;
+function ordersPage(){const td=today();
+ const list=ORD.filter(o=>(ordType==='all'||kindOf(o)===ordType)&&(['new','preparing','ready'].includes(o.status)||o.status==='done'&&dayOf(o.ts)===td));
+ const sum=ORD.filter(o=>dayOf(o.ts)===td&&o.status!=='cancelled').reduce((a,o)=>a+o.total,0);
+ return`<div class="toolbar"><h1>Заказы</h1><span class="live" data-on="${S.live}" title="${S.live?'Онлайн, обновляется каждые 5 секунд':'Нет связи'}"></span>
+ <span class="hint">сегодня со столов: <b>${money(sum)}</b></span><span class="spacer"></span>
+ <select class="sel" id="ordType" aria-label="Где сидят гости"><option value="all" ${ordType==='all'?'selected':''}>Все места</option><option value="cab" ${ordType==='cab'?'selected':''}>Кабинки</option><option value="ter" ${ordType==='ter'?'selected':''}>Терраса</option></select>
+ <button class="btn btn--sm ${sound?'':'btn--ghost'}" data-sound>${sound?'🔔 Звук включён':'Включить звук'}</button></div>
+ ${noShift()}
+ <div class="board">${COLS.map(([st,title])=>{const l=list.filter(o=>o.status===st).sort((a,b)=>st==='done'?b.ts-a.ts:a.ts-b.ts);
+  return`<section class="col"><h2>${title} <span class="col__n">${l.length}</span></h2>${l.map(ordCard).join('')||'<p class="hint">Пусто</p>'}</section>`}).join('')}</div>`}
+function ordCard(o){const k=kindOf(o);
+ return`<article class="ord ${fresh.has(o.id)?'ord--fresh':''}"><span class="ord__kind ${k==='ter'?'ord__kind--t':''}">${esc(o.zone)}</span>
+ <div class="ord__head"><span class="ord__num">№${o.number||o.id}</span><span class="ord__meta">${hm(o.ts)}</span></div>
+ <ul class="ord__items">${o.items.map(i=>`<li><b>${i.qty}×</b> ${esc(i.name)}${i.vol?` <small>(${esc(i.vol)})</small>`:''}</li>`).join('')}</ul>
+ ${o.note?`<p class="ord__meta">💬 ${esc(o.note)}</p>`:''}${o.phone?`<p class="ord__meta">📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></p>`:''}
+ <p class="ord__meta"><b>${money(o.total)}</b>${o.sv?` <span class="hint">(вкл. обслуживание ${money(o.sv)})</span>`:''} ${o.paid?'<span class="paid-badge">✓ Оплачен</span>':'<span class="unpaid-badge">Не оплачен · расчёт в «Зале»</span>'}</p>
+ <div class="ord__actions">${NEXT[o.status]?`<button class="btn btn--sm btn--gold" data-ost="${NEXT[o.status][0]}" data-oid="${o.id}">${NEXT[o.status][1]}</button>`:''}${o.status!=='done'&&!o.paid?`<button class="btn btn--sm btn--ghost" data-ost="cancelled" data-oid="${o.id}" data-num="${o.number||o.id}">Отменить</button>`:''}</div></article>`}
+
+// ================= Зал =================
+let paidNote='';
+const openOrders=()=>ORD.filter(o=>!o.paid&&o.status!=='cancelled');
+function hallPage(){const by={};openOrders().forEach(o=>{(by[o.zoneId]=by[o.zoneId]||[]).push(o)});
+ const td=today();
+ const bkToday=id=>BK.filter(b=>b.date===td&&LIVE.includes(b.status)&&(b.table===id||(!b.table&&'K'+b.cab===id))).sort((a,b)=>a.time.localeCompare(b.time))[0];
+ const tile=z=>{const os=by[z.id]||[],sub=os.reduce((a,o)=>a+o.sum,0),bk=bkToday(z.id);
+  return`<button type="button" class="tbl ${os.length?'tbl--busy':''}" ${os.length?`data-bill="${esc(z.id)}"`:'disabled'}><div class="tbl__n">${esc(z.short)}</div><span class="hint">${esc(z.kind==='cab'?z.label:z.label.replace('Терраса, ',''))} · до ${z.cap}</span>
+  ${os.length?`<b>${money(sub)}</b><ul>${os.flatMap(o=>o.items).map(i=>`<li><span>${i.qty}× ${esc(i.name)}</span><span>${money(i.qty*i.price)}</span></li>`).join('')}</ul><span class="tbl__pay">Рассчитать →</span>`:`<span class="hint">Свободен</span>`}
+  ${bk?`<span class="tbl__bk">Бронь сегодня в ${esc(bk.time)} · ${esc(bk.name)}, ${bk.guests} гост.</span>`:''}</button>`};
+ return`<div class="toolbar"><h1>Зал</h1><span class="live" data-on="${S.live}"></span><span class="hint">Открытых счетов: ${Object.keys(by).length} из ${ZONES.length}. Нажмите на занятый стол, чтобы рассчитать гостей.</span></div>
+ ${paidNote?`<p class="ok-note">${esc(paidNote)}</p>`:''}${noShift()}
+ <h2 class="hall-h">Кабинки</h2><div class="hall">${ZONES.filter(z=>z.kind==='cab').map(tile).join('')}</div>
+ <h2 class="hall-h">Терраса</h2><div class="hall">${ZONES.filter(z=>z.kind==='ter').map(tile).join('')}</div>`}
+let pop=null;
+function closePop(){if(pop){pop.remove();pop=null}document.body.classList.remove('print-bill')}
+function openBill(zid){const z=zoneById(zid)||{label:zid},os=openOrders().filter(o=>o.zoneId===zid);if(!os.length)return;
+ const svc=S.service;let withSvc=svc.enabled,pct=String(svc.percent),method=null,paying=false,busy=false,err='';
+ closePop();pop=document.createElement('div');pop.className='pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-modal','true');pop.setAttribute('aria-label','Счёт: '+z.label);document.body.appendChild(pop);
+ const draw=()=>{const p=Math.min(50,Math.max(0,+String(pct).replace(',','.')||0)),sub=os.reduce((a,o)=>a+o.sum,0),fee=svc.enabled&&withSvc?os.reduce((a,o)=>a+Math.round(o.sum*p/100),0):0;
+  const notReady=os.filter(o=>o.status!=='done').length;
+  pop.innerHTML=`<div class="bill"><div class="bill__brand">SOHO</div><div class="bill__title">${esc(z.label)}</div><div class="bill__sub">заказов: ${os.length} · ${dt(Date.now())}</div>
+  <ul class="bill__lines">${os.flatMap(o=>o.items).map(i=>`<li class="bill__row"><span>${i.qty} × ${esc(i.name)}${i.vol?` (${esc(i.vol)})`:''}</span><span>${money(i.qty*i.price)}</span></li>`).join('')}</ul>
+  <div class="bill__sum"><div class="bill__row"><span>Блюда и напитки</span><span>${money(sub)}</span></div>
+  ${svc.enabled?`<div class="bill__row"><label class="check" style="min-height:0"><input type="checkbox" id="bSvc" ${withSvc?'checked':''}> Обслуживание</label><span class="bill__pct"><input id="bPct" inputmode="decimal" value="${esc(pct)}" ${withSvc?'':'disabled'} aria-label="Процент обслуживания">%</span><span>${money(fee)}</span></div>`:''}</div>
+  <div class="bill__total"><span>Итого к оплате</span><span>${money(sub+fee)}</span></div>
+  <div class="no-print">${notReady?`<p class="hint">Ещё не подано заказов: ${notReady}. Они закроются вместе со счётом.</p>`:''}
+  ${err?`<p class="err">${esc(err)}</p>`:''}
+  ${!paying?`<div class="bill__actions"><button class="btn btn--gold" data-b="pay">Закрыть стол</button><button class="btn btn--ghost" data-b="x">Назад</button></div>`
+  :`<p style="margin:14px 0 0;font-weight:700">Чем оплатил гость? ${money(sub+fee)}</p><div class="paybox__opts" role="radiogroup" aria-label="Способ оплаты">${Object.entries(PAY).map(([k,t])=>`<button type="button" role="radio" aria-checked="${method===k}" class="paybox__opt ${method===k?'is-on':''}" data-m="${k}">${t}</button>`).join('')}</div>
+  <div class="bill__actions"><button class="btn btn--gold" data-b="ok" ${!method||busy?'disabled':''}>${busy?'Записываем…':'ОК, оплачено'}</button><button class="btn btn--ghost" data-b="back" ${busy?'disabled':''}>Отмена</button></div>`}
+  <button class="btn btn--ghost btn--sm" style="margin-top:10px;width:100%" data-b="print">Распечатать счёт</button></div></div>`};
+ draw();
+ pop.addEventListener('click',async e=>{if(e.target===pop){closePop();return}const b=e.target.closest('[data-b]'),m=e.target.closest('[data-m]');
+  if(m){method=m.dataset.m;draw();return}if(!b)return;const a=b.dataset.b;
+  if(a==='x')closePop();else if(a==='pay'){paying=true;draw()}else if(a==='back'){paying=false;method=null;draw()}
+  else if(a==='print'){document.body.classList.add('print-bill');window.print();document.body.classList.remove('print-bill')}
+  else if(a==='ok'){busy=true;err='';draw();
+   try{const r=await api('POST','hall?zone='+encodeURIComponent(zid),{method,service:svc.enabled&&withSvc,percent:+String(pct).replace(',','.')||0});
+    paidNote=`${z.label} закрыт: ${money(r.total)}, ${r.method}. Оплата записана в смену.`;closePop();await poll();renderPage()}
+   catch(x){busy=false;err=x.message;draw()}}});
+ pop.addEventListener('input',e=>{if(e.target.id==='bPct'){pct=e.target.value.replace(/[^\d.,]/g,'').slice(0,4);const pos=e.target.selectionStart;draw();const i=$('bPct');i.focus();try{i.setSelectionRange(pos,pos)}catch(x){}}});
+ pop.addEventListener('change',e=>{if(e.target.id==='bSvc'){withSvc=e.target.checked;draw()}})}
+
+// ================= Смена и касса =================
+const SH={cur:undefined,hist:[],closed:null,err:''};
+async function loadShift(){try{const [c,h]=await Promise.all([api('GET','shifts?a=current'),api('GET','shifts?a=history')]);SH.cur=c;SH.hist=h;SH.err=''}catch(e){SH.err=e.message}
+ if(page==='shift'&&!typing()&&!pop)renderPage()}
+let shiftLoadedAt=0;
+after.shift=()=>{if(Date.now()-shiftLoadedAt>4000){shiftLoadedAt=Date.now();loadShift()}};
+function shiftPage(){const s=SH.cur,cl=SH.closed;
+ if(s===undefined)return`<h1>Смена и касса</h1>${SH.err?`<p class="err">${esc(SH.err)}</p>`:'<p class="hint">Загружаем…</p>'}`;
+ return`<h1 style="margin-bottom:14px">Смена и касса</h1>${SH.err?`<p class="err">${esc(SH.err)}</p>`:''}
+ ${cl?`<section class="panel"><h2>Смена закрыта</h2><p>Выручка: <b>${money(cl.totalSales)}</b>, счетов: ${cl.billsCount}. Ожидалось в кассе ${money(cl.expectedCash)}, посчитали ${money(cl.closingCash)}. ${cl.difference===0?'<b style="color:var(--ok)">Сходится.</b>':`<b style="color:var(--bad)">${cl.difference>0?'Излишек':'Недостача'}: ${money(Math.abs(cl.difference))}</b>`}</p></section>`:''}
+ ${!s?`<form class="panel" id="shOpen"><h2>Смена не открыта</h2><p class="hint">Оплаты столов записываются в открытую смену. Откройте её в начале дня.</p>
+  <label class="field" style="max-width:320px"><span>Наличные в кассе на старте, ₸</span><input type="number" min="0" id="shOC" value="0" inputmode="numeric"></label><button class="btn btn--gold" style="margin-top:12px">Открыть смену</button></form>`
+ :`<div class="kpis"><div class="kpi"><b>${money(s.totalSales)}</b><span>выручка (оплачено)</span></div><div class="kpi"><b>${s.billsCount}</b><span>закрыто счетов</span></div><div class="kpi"><b>${money(s.expectedCash)}</b><span>должно быть в кассе</span></div><div class="kpi"><b>${money(s.unpaidSum)}</b><span>ещё не оплачено (${s.openTables} стол.)</span></div><div class="kpi"><b>${dt(s.shift.openedAt)}</b><span>открыта, на старте ${money(s.shift.openingCash)}</span></div></div>
+ ${s.unpaidSum?`<p class="hint" style="margin:0 0 12px">В «должно быть в кассе» входят только оплаченные наличные. Столы рассчитываются в разделе «<a href="#hall">Зал</a>».</p>`:''}
+ <section class="panel"><h2>Счета смены</h2>${s.bills.length?`<div class="table-wrap"><table class="table"><thead><tr><th>Время</th><th>Кабинка / стол</th><th class="num">Блюда</th><th class="num">Обсл.</th><th class="num">Итого</th><th>Оплата</th><th>Закрыл</th></tr></thead><tbody>
+  ${s.bills.map(b=>`<tr><td>${hm(b.paid_at)}</td><td>${esc(b.zone)}</td><td class="num">${money(b.subtotal)}</td><td class="num">${money(b.service)}</td><td class="num"><b>${money(b.total)}</b></td><td>${PAY[b.method]}</td><td>${esc(b.by)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Счетов пока нет</p>'}</section>
+ <section class="panel"><h2>По способам оплаты</h2><div class="table-wrap"><table class="table"><tbody>${s.sales.map(x=>`<tr><td>${PAY[x.method]}</td><td class="num">${x.count} сч.</td><td class="num">${money(x.sum)}</td></tr>`).join('')||'<tr><td class="hint">Продаж пока нет</td></tr>'}</tbody></table></div></section>
+ <section class="panel"><h2>Внесение и изъятие</h2><form class="toolbar" id="shCash" style="margin:0"><select class="sel" id="shK" aria-label="Тип"><option value="out">Изъятие</option><option value="in">Внесение</option></select><input class="sel" type="number" min="1" id="shA" placeholder="Сумма" required style="width:130px" inputmode="numeric"><input class="sel" id="shN" placeholder="Комментарий" maxlength="200"><button class="btn btn--sm">Записать</button></form>
+ ${s.cashEntries.map(c=>`<div class="row-item"><span class="grow">${hm(c.ts)} · ${esc(c.note||(c.kind==='in'?'Внесение':'Изъятие'))}</span><b>${c.kind==='in'?'+':'−'}${money(c.amount)}</b></div>`).join('')}</section>
+ <form class="panel" id="shClose"><h2>Закрыть смену</h2>${s.openTables?`<p class="warn-note">Не рассчитано столов: ${s.openTables}. Их можно закрыть и после — оплата попадёт в смену, в которой гость заплатит.</p>`:''}
+ <div class="grid2"><label class="field"><span>Пересчитали в кассе, ₸</span><input type="number" min="0" id="shCC" required inputmode="numeric"></label><label class="field"><span>Заметка</span><input id="shCN" maxlength="300"></label></div><button class="btn btn--gold" style="margin-top:12px">Закрыть смену</button></form>`}
+ <section class="panel"><h2>Прошлые смены</h2><div class="table-wrap"><table class="table"><thead><tr><th>Открыта</th><th>Закрыта</th><th class="num">Выручка</th><th class="num">Ожидалось</th><th class="num">Посчитано</th><th class="num">Разница</th></tr></thead><tbody>
+ ${SH.hist.map(h=>{const d=h.closingCash-h.expectedCash;return`<tr><td>${dt(h.openedAt)}</td><td>${dt(h.closedAt)}</td><td class="num">${money(h.sales)}</td><td class="num">${money(h.expectedCash)}</td><td class="num">${money(h.closingCash)}</td><td class="num" style="color:${d?'var(--bad)':'var(--ok)'}">${d?(d>0?'+':'−')+money(Math.abs(d)):'сходится'}</td></tr>`}).join('')||'<tr><td class="hint" colspan="6">Закрытых смен пока нет</td></tr>'}</tbody></table></div></section>`}
+async function shiftAct(fn){SH.err='';try{await fn();await loadShift();poll()}catch(e){SH.err=e.message;renderPage()}}
+
+// ================= Брони =================
+let bkView='list',bkDate=today(),nb={zone:'',date:today(),time:'19:00',guests:4,name:'',phone:'',note:''},nbErr='';
+const B_ST={new:'Новая заявка',confirmed:'Подтверждена',arrived:'Гости пришли',cancel:'Отменена'};
+const O_ST={new:'Новый',preparing:'Готовится',ready:'Готов',done:'Подан',cancelled:'Отменён'};
+function busyTables(date){return new Set(BK.filter(b=>b.table&&b.date===date&&LIVE.includes(b.status)).map(b=>b.table))}
+function bookPage(){return`<div class="toolbar"><h1>Брони</h1><span class="spacer"></span><div class="seg" style="margin:0"><button data-bv="list" aria-pressed="${bkView==='list'}">Список${newBk()?` · ${newBk()} новых`:''}</button><button data-bv="new" aria-pressed="${bkView==='new'}">+ Новая бронь</button></div></div>${bkView==='list'?bookingsHtml():newBookHtml()}`}
+function bCard(b){const ph=String(b.phone||'').replace(/\D/g,''),wa=ph.length>=10?'7'+ph.slice(-10):'';
+ const msg=`Здравствуйте, ${b.name}! Ваша бронь в SOHO подтверждена: ${b.zone}, ${dmy(b.date)} в ${b.time}, гостей: ${b.guests}. Ждём вас!`;
+ const acts=b.status==='new'?`<button class="pri" data-bs="confirmed" data-bid="${esc(b.id)}">Подтвердить</button><button class="bad" data-bs="cancel" data-bid="${esc(b.id)}">Отклонить</button>`:b.status==='confirmed'?`<button class="pri" data-bs="arrived" data-bid="${esc(b.id)}">Гости пришли</button><button class="bad" data-bs="cancel" data-bid="${esc(b.id)}">Отменить</button>`:'';
+ return`<article class="ocard st-${esc(b.status)}"><header><b>${esc(b.zone)}</b><span class="badge">${B_ST[b.status]||esc(b.status)}</span></header>
+ <div class="meta">${dmy(b.date)} в ${esc(b.time)} · гостей: ${esc(b.guests)} · ${b.src==='admin'?'записал сотрудник':'заявка с сайта'}</div>
+ <ul><li><span>👤</span>${esc(b.name)}</li><li><span>📞</span><a href="tel:+${esc(wa||ph)}">${esc(b.phone)}</a></li></ul>
+ ${b.note?`<p class="onote">${esc(b.note)}</p>`:''}
+ ${b.status==='arrived'?`<div class="chk"><label>Сумма чека, ₸<input type="number" inputmode="numeric" min="0" data-chk="${esc(b.id)}" value="${b.check||''}" placeholder="Для CRM"></label><button data-chks="${esc(b.id)}">Сохранить</button></div>`:''}
+ <div class="acts">${acts}${pkey(b.phone)?`<button data-cl="${pkey(b.phone)}">Карточка гостя</button>`:''}${wa?`<a href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp клиенту</a>`:''}</div></article>`}
+function bookingsHtml(){const nw=BK.filter(b=>b.status==='new').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ const day=BK.filter(b=>b.date===bkDate&&b.status!=='new').sort((a,b)=>a.time.localeCompare(b.time));
+ const g=day.filter(b=>b.status!=='cancel').reduce((a,b)=>a+(+b.guests||0),0);
+ return`${nw.length?`<h2>Новые заявки — позвоните и подтвердите (${nw.length})</h2>${nw.map(bCard).join('')}`:''}
+ <h2 style="margin-top:14px">Брони на день</h2><div class="datebar"><button data-bd="-1" aria-label="Предыдущий день">‹</button><input type="date" id="bkD" value="${bkDate}" aria-label="День"><button data-bd="1" aria-label="Следующий день">›</button><button data-bd="0">Сегодня</button></div>
+ <p class="hint" style="margin:0 0 10px">${dmy(bkDate)}: броней ${day.filter(b=>b.status!=='cancel').length}, гостей ${g}</p>
+ ${day.length?day.map(bCard).join(''):'<div class="empty2">На этот день подтверждённых броней нет.</div>'}`}
+function newBookHtml(){const tsc=`<div class="tscroll"><div class="tmap"><img src="/img/terrasa-plan.png" alt="План террасы">${TT.map(s=>`<button type="button" class="tb${s.rnd?' rnd':''}" data-att="${s.id}" aria-pressed="${nb.zone===s.id}" aria-label="${s.label}, до ${s.cap} гостей" style="left:${pc(s.x,PL.x,PL.w)};top:${pc(s.y,PL.y,PL.h)};width:${pc(s.x+s.w,s.x,PL.w)};height:${pc(s.y+s.h,s.y,PL.h)}"></button>`).join('')}</div></div>`;
+ return`<p class="hint" style="margin:0">Бронь по звонку или от гостя в зале. Красным на плане — столы, уже занятые на выбранную дату.</p>
+ <form class="form" id="nbF" novalidate>
+ <label>Дата<input type="date" id="nbDate" value="${esc(nb.date)}"></label>
+ <label>Время<select id="nbTime">${times().map(t=>`<option ${t===nb.time?'selected':''}>${t}</option>`).join('')}</select></label>
+ <label class="full">Кабинка или стол<select id="nbZone"><option value="">Выберите</option>${zoneOptions(nb.zone)}</select></label>
+ <div class="full"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Или нажмите стол на плане террасы</div>${tsc}</div>
+ <label>Гостей<input type="number" id="nbGuests" min="1" inputmode="numeric" value="${esc(nb.guests)}"></label>
+ <label>Имя гостя<input id="nbName" value="${esc(nb.name)}"></label>
+ <label class="full">Телефон<input id="nbPhone" type="tel" placeholder="+7 7__ ___ __ __" value="${esc(nb.phone)}"></label>
+ <label class="full">Комментарий<textarea id="nbNote" placeholder="Предоплата, торт, украшения…">${esc(nb.note)}</textarea></label>
+ <div class="err full" id="nbErr">${esc(nbErr)}</div><button class="go full" type="submit">Забронировать</button></form>`}
+after.book=()=>{if(bkView==='new')markAdmBusy()};
+function readNb(){if(!$('nbF'))return;nb={zone:$('nbZone').value,date:$('nbDate').value,time:$('nbTime').value,guests:+$('nbGuests').value,name:$('nbName').value.trim(),phone:$('nbPhone').value.trim(),note:$('nbNote').value.trim()}}
+function markAdmBusy(){if(!$('nbF'))return;const busy=busyTables($('nbDate').value);
+ app.querySelectorAll('[data-att]').forEach(b=>{const on=busy.has(b.dataset.att);b.classList.toggle('busy',on);b.disabled=on;b.setAttribute('aria-pressed',b.dataset.att===$('nbZone').value)});
+ $('nbZone').querySelectorAll('option').forEach(o=>{const z=zoneById(o.value);if(z&&z.kind==='ter'){o.disabled=busy.has(o.value);o.textContent=z.label.replace('Терраса, ','')+(busy.has(o.value)?' — занят':'')}})}
+
+// ================= Гости (CRM) =================
+function pkey(ph){const d=String(ph||'').replace(/\D/g,'');return d.length>=10?'7'+d.slice(-10):''}
+const fmtPh=k=>k?`+7 ${k.slice(1,4)} ${k.slice(4,7)} ${k.slice(7,9)} ${k.slice(9,11)}`:'';
+const TAGS={vip:'VIP',black:'Чёрный список'};
+let crmQ='',crmF='all',crmS='last',crmOpen=null,crmNew=false,crmMass=false,clErr='';
+function guests(){const m=new Map(),get=k=>{if(!m.has(k))m.set(k,{id:k,name:'',visits:0,spent:0,first:0,last:0,bookings:0,orders:0,cancels:0,hist:[],tags:[],birthday:'',note:'',days:new Set()});return m.get(k)};
+ const tsOf=b=>b.date?new Date(b.date+'T'+(b.time||'12:00')+':00+05:00').getTime():b.ts;
+ BK.forEach(b=>{const k=pkey(b.phone);if(!k)return;const g=get(k);g.name=g.name||b.name;g.bookings++;const t=tsOf(b);
+  if(b.status==='arrived'){g.days.add(dayOf(t));g.spent+=+b.check||0;g.last=Math.max(g.last,t);g.first=g.first?Math.min(g.first,t):t}
+  if(b.status==='cancel')g.cancels++;
+  g.hist.push({t,txt:`Бронь: ${b.zone}, ${b.guests} гост.`,st:B_ST[b.status]||b.status,sum:b.status==='arrived'&&b.check?+b.check:0})});
+ ORD.forEach(o=>{const k=pkey(o.phone);if(!k||o.status==='cancelled')return;const g=get(k);g.orders++;g.spent+=o.total||0;g.days.add(dayOf(o.ts));
+  g.last=Math.max(g.last,o.ts);g.first=g.first?Math.min(g.first,o.ts):o.ts;
+  g.hist.push({t:o.ts,txt:`Заказ со стола: ${o.zone}, ${o.items.reduce((a,x)=>a+x.qty,0)} поз.`,st:O_ST[o.status]||o.status,sum:o.total})});
+ m.forEach(g=>{g.visits=g.days.size});
+ CL.forEach(c=>{const g=get(c.id);if(c.name)g.name=c.name;g.tags=c.tags||[];g.birthday=c.birthday||'';g.note=c.note||'';g.created=c.created||0;g.manualVisits=+c.manualVisits||0;g.manualSpent=+c.manualSpent||0;g.visits+=g.manualVisits;g.spent+=g.manualSpent;if(!g.first&&c.created)g.first=c.created});
+ m.forEach(g=>{g.hist.sort((a,b)=>b.t-a.t);g.avg=g.visits?Math.round(g.spent/g.visits):0});
+ return [...m.values()]}
+function bdSoon(bd,days){if(!bd)return false;const [,mm,dd]=bd.split('-');for(let i=0;i<=days;i++){const d=shiftDay(today(),i);if(+d.slice(5,7)===+mm&&+d.slice(8,10)===+dd)return true}return false}
+const DAY=864e5;
+function autoTags(g){const t=[];if(g.tags.includes('vip'))t.push(['vip','VIP']);if(g.tags.includes('black'))t.push(['black','Чёрный список']);
+ if(g.visits>=3)t.push(['reg','Постоянный']);else if(g.visits<=1&&(!g.first||Date.now()-g.first<30*DAY))t.push(['new','Новый']);
+ if(g.last&&Date.now()-g.last>45*DAY)t.push(['lost','Давно не был']);if(bdSoon(g.birthday,14))t.push(['bd','День рождения скоро']);return t}
+function crmList(){const all=guests(),q=crmQ.trim().toLowerCase(),qd=crmQ.replace(/\D/g,'');
+ const l=all.filter(g=>{const tg=autoTags(g).map(x=>x[0]);if(crmF!=='all'&&!tg.includes(crmF))return false;
+  if(q&&!(g.name.toLowerCase().includes(q)||(qd.length>=3&&g.id.includes(qd))))return false;return true});
+ const by={last:(a,b)=>b.last-a.last,spent:(a,b)=>b.spent-a.spent,visits:(a,b)=>b.visits-a.visits,name:(a,b)=>a.name.localeCompare(b.name,'ru')}[crmS];
+ return {all,l:l.sort(by)}}
+function guestsPage(){if(crmNew||crmOpen)return cardHtml();
+ const {all,l}=crmList(),mon=Date.now()-30*DAY;
+ const reg=all.filter(g=>g.visits>=3).length,nw=all.filter(g=>g.first&&g.first>mon).length,tot=all.reduce((a,g)=>a+g.spent,0),vis=all.reduce((a,g)=>a+g.visits,0);
+ const F=[['all','Все'],['reg','Постоянные'],['vip','VIP'],['new','Новые'],['lost','Давно не были'],['bd','Дни рождения'],['black','Чёрный список']];
+ return`<div class="toolbar"><h1>Гости</h1></div><div class="kpis"><div class="kpi"><b>${all.length}</b><span>гостей в базе</span></div><div class="kpi"><b>${nw}</b><span>новых за 30 дней</span></div><div class="kpi"><b>${reg}</b><span>постоянных (3+ визита)</span></div><div class="kpi"><b>${vis?money(Math.round(tot/vis)):'—'}</b><span>средний чек</span></div></div>
+ <div class="crmtop"><input id="crmQ" type="search" placeholder="Поиск по имени или телефону" value="${esc(crmQ)}" aria-label="Поиск"><select id="crmS" aria-label="Сортировка"><option value="last" ${crmS==='last'?'selected':''}>Недавние</option><option value="spent" ${crmS==='spent'?'selected':''}>По сумме</option><option value="visits" ${crmS==='visits'?'selected':''}>По визитам</option><option value="name" ${crmS==='name'?'selected':''}>По имени</option></select></div>
+ <div class="seg">${F.map(([k,t])=>`<button data-crf="${k}" aria-pressed="${crmF===k}">${t}</button>`).join('')}</div>
+ <div class="crmtop"><button class="pri" data-crnew>+ Добавить гостя</button><button data-crcsv>Скачать базу (Excel/CSV)</button><button data-crmass>Рассылка в WhatsApp</button></div>
+ ${crmMass?massHtml(l):''}
+ ${l.length?l.map(g=>`<button class="cli" data-cl="${g.id}"><span class="av">${esc((g.name||'?')[0].toUpperCase())}</span><span><b>${esc(g.name||'Без имени')}${autoTags(g).map(([c,t])=>`<span class="tg ${c}">${t}</span>`).join('')}</b><small>${fmtPh(g.id)}${g.last?' · был '+dmy(dayOf(g.last)):''}</small></span><span class="r"><b>${money(g.spent)}</b><br>${g.visits} виз.</span></button>`).join('')
+ :`<div class="empty2">${all.length?'Никого не нашлось по этому фильтру.':'База гостей пополняется сама: из броней (по телефону) и из заказов со столов, где гость указал телефон. Можно добавить гостя вручную.'}</div>`}`}
+function cardHtml(){const g=crmNew?{id:'',name:'',tags:[],birthday:'',note:'',visits:0,spent:0,bookings:0,orders:0,cancels:0,hist:[],avg:0,manualVisits:0,manualSpent:0}:guests().find(x=>x.id===crmOpen);
+ if(!g){crmOpen=null;return guestsPage()}
+ const msg=`Здравствуйте, ${g.name||''}! Это SOHO karaoke. `;
+ return`<div class="toolbar"><button class="btn btn--ghost btn--sm" data-crback>‹ Назад к списку</button><h1>${esc(g.name||'Новый гость')}</h1></div>
+ ${crmNew?'':`<div class="kpis"><div class="kpi"><b>${g.visits}</b><span>визитов</span></div><div class="kpi"><b>${money(g.spent)}</b><span>потратил всего</span></div><div class="kpi"><b>${g.avg?money(g.avg):'—'}</b><span>средний чек</span></div><div class="kpi"><b>${g.bookings}</b><span>броней${g.cancels?`, отмен ${g.cancels}`:''}</span></div></div>
+ <div class="crmtop"><a href="tel:+${g.id}">Позвонить</a><a class="wa" target="_blank" rel="noopener" href="https://wa.me/${g.id}?text=${encodeURIComponent(msg)}">WhatsApp</a><button class="pri" data-crbook="${g.id}">Новая бронь</button></div>`}
+ <form class="form" id="clF" novalidate>
+ <label>Имя<input id="clName" value="${esc(g.name)}"></label>
+ <label>Телефон<input id="clPhone" type="tel" value="${esc(g.id?fmtPh(g.id):'')}" ${crmNew?'':'readonly'}></label>
+ <label>День рождения<input id="clBd" type="date" value="${esc(g.birthday)}"></label>
+ <div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Метки</div><div class="seg2" style="flex-wrap:wrap">${Object.entries(TAGS).map(([k,t])=>`<button type="button" data-ctag="${k}" aria-pressed="${g.tags.includes(k)}">${t}</button>`).join('')}</div></div>
+ <label>Визиты до приложения<input id="clMv" type="number" min="0" inputmode="numeric" value="${g.manualVisits||''}" placeholder="0"></label>
+ <label>Сумма до приложения, ₸<input id="clMs" type="number" min="0" inputmode="numeric" value="${g.manualSpent||''}" placeholder="0"></label>
+ <label class="full">Заметки<textarea id="clNote" placeholder="Любит кабинку 2, аллергия на орехи, всегда заказывает Тибон…">${esc(g.note)}</textarea></label>
+ <div class="err full" id="clErr">${esc(clErr)}</div><button class="go full">${crmNew?'Добавить гостя':'Сохранить'}</button></form>
+ ${crmNew?'':`<h2 style="margin-top:16px">История</h2>${g.hist.length?`<ul class="hist">${g.hist.map(h=>`<li><div>${esc(h.txt)}<br><span>${dmy(dayOf(h.t))} · ${esc(h.st)}</span></div><b>${h.sum?money(h.sum):''}</b></li>`).join('')}</ul>`:'<div class="empty2">Пока нет визитов в приложении</div>'}`}`}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function csvDl(){const {l}=crmList(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const rows=[['Имя','Телефон','Визиты','Потратил','Средний чек','Брони','Отмены','Последний визит','День рождения','Метки','Заметки'],...l.map(g=>[g.name,'+'+g.id,g.visits,g.spent,g.avg,g.bookings,g.cancels,g.last?dmy(dayOf(g.last)):'',g.birthday?dmy(g.birthday):'',autoTags(g).map(x=>x[1]).join(', '),g.note])];
+ dl(new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),`soho-gosti-${today()}.csv`)}
+function massHtml(l){const txt=store.get('soho-masstxt','Здравствуйте! Ждём вас в SOHO karaoke 🎤 Для постоянных гостей — скидка 10% до конца недели.');
+ return`<div class="panel"><b>Рассылка выбранным гостям (${l.length})</b><p class="hint">WhatsApp не разрешает массовую отправку с обычного номера, поэтому нажимайте «Отправить» у каждого гостя — текст уже вставлен.</p>
+ <textarea id="massT" style="width:100%;min-height:90px;border-radius:12px;border:1.5px solid var(--line);padding:10px" aria-label="Текст рассылки">${esc(txt)}</textarea>
+ <ul class="hist" style="margin-top:10px">${l.map(g=>`<li><div>${esc(g.name||'Без имени')}<br><span>${fmtPh(g.id)}</span></div><a data-massgo href="https://wa.me/${g.id}" data-ph="${g.id}" target="_blank" rel="noopener" style="align-self:center;color:#167a42;font-weight:800">Отправить</a></li>`).join('')}</ul></div>`}
+async function saveClient(f){const k=crmNew?pkey($('clPhone').value):crmOpen;
+ const er=m=>{clErr=m;$('clErr').textContent=m};er('');
+ if(!k)return er('Проверьте номер телефона');const name=$('clName').value.trim();if(!name)return er('Укажите имя');
+ if(crmNew&&guests().some(g=>g.id===k))return er('Гость с таким номером уже есть в базе');
+ const rec={name,birthday:$('clBd').value,tags:[...app.querySelectorAll('[data-ctag][aria-pressed=true]')].map(b=>b.dataset.ctag),note:$('clNote').value.trim(),manualVisits:Math.max(0,+$('clMv').value||0),manualSpent:Math.max(0,+$('clMs').value||0)};
+ if(crmNew)rec.created=Date.now();
+ const btn=f.querySelector('.go');btn.disabled=true;
+ try{await api('PUT','clients?id='+k,rec);crmNew=false;crmOpen=k;await poll();renderPage()}catch(e){btn.disabled=false;er('Не сохранилось: '+e.message)}}
+
+// ================= Меню (редактор) =================
+let M=null,mErr='',mSaved='',mSaveT=null;
+const normBuiltIn=()=>({cats:C.map(c=>({id:c.id,g:c.g,t:c.t,n:c.n||'',off:false,items:c.i.map((x,k)=>{const id=c.id+'-'+k;return{id,name:x[0],desc:x[1]||'',price:x[2],vol:x[3]||'',f:x[4]||'',img:(PH[c.id]>k)?`img/${c.id}-${k}.jpg`:(IMG[id]||''),big:BIG[id]||'',off:false}})}))});
+const imgSrc=u=>u?(u.startsWith('/')?u:'/'+u):'';
+after.menu=async()=>{if(M||mErr)return;try{const r=await api('GET','menu');M=r.menu||normBuiltIn();mErr=''}catch(e){mErr=e.message}if(page==='menu')renderPage()};
+function menuPage(){if(!M)return`<h1>Меню</h1>${mErr?`<p class="err">${esc(mErr)}</p>`:'<p class="hint">Загружаем…</p>'}`;
+ return`<div class="toolbar"><h1>Меню</h1><span class="saved" id="mSaved">${esc(mSaved)}</span><span class="spacer"></span><button class="btn btn--sm" data-mc="add">+ Категория</button></div>
+ ${mErr?`<p class="err">${esc(mErr)}</p>`:''}<p class="hint" style="margin:-6px 0 12px">Изменения сразу видны гостям. Закончилось блюдо — выключите переключатель: гость его не увидит и не сможет заказать.</p>
+ ${M.cats.map((c,ci)=>`<section class="panel ${c.off?'off':''}"><div class="cat-h"><h2>${esc(c.t)} <span class="hint" style="font:600 13px var(--body)">${c.g==='bar'?'Бар':'Кухня'} · ${c.items.length} поз.${c.off?' · скрыта':''}</span></h2>
+  <button class="btn btn--sm btn--ghost" data-mc="up" data-ci="${ci}" ${ci?'':'disabled'} aria-label="Выше">↑</button><button class="btn btn--sm btn--ghost" data-mc="down" data-ci="${ci}" ${ci<M.cats.length-1?'':'disabled'} aria-label="Ниже">↓</button>
+  <button class="btn btn--sm btn--ghost" data-mc="edit" data-ci="${ci}">Изменить</button><button class="btn btn--sm" data-mi="new" data-ci="${ci}">+ Позиция</button></div>
+  ${c.n?`<p class="hint" style="margin:4px 0 0">${esc(c.n)}</p>`:''}
+  ${c.items.map((i,ii)=>`<div class="row-item ${i.off?'off':''}"><button class="row-thumb" data-mi="edit" data-ci="${ci}" data-ii="${ii}" aria-label="Изменить ${esc(i.name)}">${i.img?`<img src="${esc(imgSrc(i.img))}" alt="" loading="lazy">`:'🍽'}</button>
+   <div class="grow"><b>${esc(i.name)}</b>${i.f.includes('n')?' <span class="tg new">NEW</span>':''}${i.f.includes('s')?' <span class="tg lost">остро</span>':''}${i.f.includes('z')?' <span class="tg bd">сезон</span>':''}<div class="hint">${esc(i.desc)}${i.vol?' · '+esc(i.vol):''}</div></div>
+   <b class="num">${money(i.price)}</b><button class="switch" role="switch" aria-checked="${!i.off}" aria-label="В наличии: ${esc(i.name)}" data-mi="toggle" data-ci="${ci}" data-ii="${ii}"></button>
+   <button class="btn btn--sm btn--ghost" data-mi="edit" data-ci="${ci}" data-ii="${ii}">Изменить</button></div>`).join('')||'<p class="hint">Пусто</p>'}</section>`).join('')}`}
+function saveMenu(){mSaved='Сохраняем…';const s=$('mSaved');if(s)s.textContent=mSaved;clearTimeout(mSaveT);
+ mSaveT=setTimeout(async()=>{try{await api('PUT','menu',{menu:M});mSaved='Сохранено ✓';mErr=''}catch(e){mErr='Не сохранилось: '+e.message;mSaved=''}if(page==='menu'&&!pop)renderPage();else{const s2=$('mSaved');if(s2)s2.textContent=mSaved}},500)}
+function catDialog(ci){const nw=ci==null,c=nw?{id:'',g:'kitchen',t:'',n:'',off:false,items:[]}:M.cats[ci];
+ openModal(`<h2>${nw?'Новая категория':'Категория'}</h2><form id="mcF"><label class="field"><span>Название</span><input id="mcT" value="${esc(c.t)}" required maxlength="60"></label>
+ <label class="field"><span>Раздел</span><select id="mcG"><option value="kitchen" ${c.g!=='bar'?'selected':''}>Меню (кухня)</option><option value="bar" ${c.g==='bar'?'selected':''}>Бар</option></select></label>
+ <label class="field"><span>Пояснение под заголовком</span><input id="mcN" value="${esc(c.n)}" maxlength="200" placeholder="Например: Цена за 50 г"></label>
+ <label class="check"><input type="checkbox" id="mcOff" ${c.off?'checked':''}> Скрыть категорию от гостей</label>
+ <p class="err" id="mErr2"></p><div class="bill__actions"><button class="btn btn--gold">Сохранить</button><button type="button" class="btn btn--ghost" data-close>Отмена</button></div>
+ ${!nw&&!c.items.length?`<button type="button" class="btn btn--bad btn--sm" style="margin-top:10px" data-mcdel="${ci}">Удалить пустую категорию</button>`:''}</form>`,
+ ()=>{const t=$('mcT').value.trim();if(!t){$('mErr2').textContent='Укажите название';return false}
+  if(nw)M.cats.push({id:'c'+Date.now().toString(36),g:$('mcG').value,t,n:$('mcN').value.trim(),off:$('mcOff').checked,items:[]});
+  else Object.assign(c,{t,g:$('mcG').value,n:$('mcN').value.trim(),off:$('mcOff').checked});saveMenu();return true})}
+function itemDialog(ci,ii){const nw=ii==null,c=M.cats[ci],i=nw?{id:'',name:'',desc:'',price:'',vol:'',f:'',img:'',big:'',off:false}:c.items[ii];let img=i.img;
+ openModal(`<h2>${nw?'Новая позиция':'Позиция'} · ${esc(c.t)}</h2><form id="miF">
+ <div class="imgf" style="margin-top:10px"><div class="imgf__pv" id="miPv">${img?`<img src="${esc(imgSrc(img))}" alt="">`:'🍽'}</div><div style="display:grid;gap:8px;justify-items:start"><label class="btn btn--sm btn--ghost">📷 Фото с телефона<input type="file" accept="image/*" id="miFile" hidden></label>${img?'<button type="button" class="btn btn--sm btn--ghost" data-noimg>Убрать фото</button>':''}<span class="hint" id="miUp"></span></div></div>
+ <label class="field"><span>Название</span><input id="miN" value="${esc(i.name)}" required maxlength="120"></label>
+ <label class="field"><span>Описание</span><input id="miD" value="${esc(i.desc)}" maxlength="300"></label>
+ <div class="grid2"><label class="field"><span>Цена, ₸</span><input id="miP" type="number" min="0" inputmode="numeric" value="${esc(i.price)}" required></label><label class="field"><span>Объём / вес</span><input id="miV" value="${esc(i.vol)}" maxlength="30" placeholder="0,5 л · 250 г"></label></div>
+ <div class="seg2" style="margin-top:12px;flex-wrap:wrap">${[['n','NEW'],['s','Остро'],['z','Сезон']].map(([k,t])=>`<button type="button" data-mf="${k}" aria-pressed="${i.f.includes(k)}">${t}</button>`).join('')}</div>
+ <label class="check"><input type="checkbox" id="miOn" ${i.off?'':'checked'}> В наличии (видно гостям)</label>
+ <p class="err" id="mErr2"></p><div class="bill__actions"><button class="btn btn--gold" id="miSave">Сохранить</button><button type="button" class="btn btn--ghost" data-close>Отмена</button></div>
+ ${nw?'':`<button type="button" class="btn btn--bad btn--sm" style="margin-top:10px" data-midel>Удалить позицию</button>`}</form>`,
+ ()=>{const name=$('miN').value.trim(),pv=$('miP').value,price=Math.round(+pv);if(!name||pv===''||!(price>=0)){$('mErr2').textContent='Укажите название и цену';return false}
+  const rec={name,desc:$('miD').value.trim(),price,vol:$('miV').value.trim(),f:[...pop.querySelectorAll('[data-mf][aria-pressed=true]')].map(b=>b.dataset.mf).join(''),img,off:!$('miOn').checked};
+  if(nw)c.items.push({id:c.id+'-'+Date.now().toString(36),big:'',...rec});else{if(img!==i.img)i.big='';Object.assign(i,rec)}saveMenu();return true},
+ p=>{p.addEventListener('click',e=>{const mf=e.target.closest('[data-mf]');if(mf)mf.setAttribute('aria-pressed',mf.getAttribute('aria-pressed')!=='true');
+   if(e.target.closest('[data-noimg]')){img='';$('miPv').innerHTML='🍽';e.target.remove()}
+   if(e.target.closest('[data-midel]')&&confirm(`Удалить «${i.name}» из меню?`)){c.items.splice(ii,1);saveMenu();closePop();renderPage()}});
+  p.addEventListener('change',async e=>{if(e.target.id!=='miFile'||!e.target.files[0])return;const up=$('miUp'),sv=$('miSave');up.textContent='Загружаем фото…';sv.disabled=true;
+   try{const data=await shrink(e.target.files[0]);const r=await api('POST','img',{data});img=r.url;$('miPv').innerHTML=`<img src="${esc(img)}" alt="">`;up.textContent='Фото загружено'}catch(x){up.textContent='Не загрузилось: '+x.message}sv.disabled=false})})}
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1100/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok(cv.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('это не картинка'))};im.src=u})}
+function openModal(html,onSave,setup){closePop();pop=document.createElement('div');pop.className='pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-modal','true');pop.innerHTML=`<div class="modal">${html}</div>`;document.body.appendChild(pop);
+ pop.addEventListener('click',e=>{if(e.target===pop||e.target.closest('[data-close]')){closePop();return}const d=e.target.closest('[data-mcdel]');if(d){M.cats.splice(+d.dataset.mcdel,1);saveMenu();closePop();renderPage()}});
+ pop.addEventListener('submit',e=>{e.preventDefault();if(onSave(e.target)!==false){closePop();renderPage()}});
+ if(setup)setup(pop);const f=pop.querySelector('input:not([type=file]):not([type=checkbox])');if(f)f.focus()}
+
+// ================= Столы и QR =================
+const qrBase=()=>store.get('soho-qrbase',location.origin+'/');
+function qrImg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createDataURL(8,2)}catch(e){return''}}
+function qrCard(z){const u=qrBase()+'?stol='+encodeURIComponent(z.id);return`<div class="qr-card"><b>${esc(z.label)}</b><img alt="QR-код: ${esc(z.label)}" src="${qrImg(u)}"><span class="hint">Меню и заказ официанту</span><small>${esc(u)}</small></div>`}
+function qrPage(){if(typeof qrcode==='undefined'){setTimeout(()=>{if(page==='qr')renderPage()},300);return'<h1>Столы и QR</h1><p class="hint">Загружаем…</p>'}
+ return`<div class="toolbar no-print"><h1>Столы и QR</h1><span class="spacer"></span><button class="btn btn--gold btn--sm" data-print>Распечатать все</button></div>
+ <section class="panel no-print"><p style="margin-top:0">Поставьте QR на каждый стол. Гость сканирует — меню открывается с номером его стола, и заказ сразу приходит в «Заказы» и в «Зал».</p>
+ <form class="toolbar" id="qrF" style="margin:0"><input class="sel" id="qrB" value="${esc(qrBase())}" style="flex:1 1 260px" aria-label="Адрес сайта"><button class="btn btn--sm btn--ghost">Обновить QR</button></form>
+ <p class="hint">Кабинок: ${ZONES.filter(z=>z.kind==='cab').length}, мест на террасе: ${ZONES.filter(z=>z.kind==='ter').length}.</p></section>
+ <h2 class="hall-h no-print">Кабинки</h2><div class="qrgrid no-print">${ZONES.filter(z=>z.kind==='cab').map(qrCard).join('')}</div>
+ <h2 class="hall-h no-print">Терраса</h2><div class="qrgrid no-print">${ZONES.filter(z=>z.kind==='ter').map(qrCard).join('')}</div>
+ <div class="qr-sheet">${ZONES.map(qrCard).join('')}</div>`}
+
+// ================= Отчёты =================
+const R={from:today(),to:today(),data:null,err:''};
+async function loadReport(){R.err='';try{R.data=await api('GET',`reports?from=${R.from}&to=${R.to}`)}catch(e){R.err=e.message;R.data=null}if(page==='reports'&&!typing())renderPage()}
+after.reports=()=>{if(!R.data&&!R.err)loadReport()};
+const bars=rows=>{const mx=Math.max(1,...rows.map(r=>r.value));return`<div class="bars">${rows.map(r=>`<div class="bar"><span>${esc(r.label)}</span><i style="width:${r.value/mx*100}%"></i><span class="num">${money(r.value)}</span></div>`).join('')||'<p class="hint">Нет данных</p>'}</div>`};
+function reportsPage(){const d=R.data;
+ return`<div class="toolbar"><h1>Отчёты</h1><span class="spacer"></span><button class="btn btn--sm btn--ghost" data-rp="0">Сегодня</button><button class="btn btn--sm btn--ghost" data-rp="6">7 дней</button><button class="btn btn--sm btn--ghost" data-rp="29">30 дней</button>
+ <input class="sel" type="date" id="rFrom" value="${R.from}" max="${R.to}" aria-label="С"><input class="sel" type="date" id="rTo" value="${R.to}" min="${R.from}" aria-label="По"><button class="btn btn--sm" data-csv>Скачать CSV</button></div>
+ ${R.err?`<p class="err">${esc(R.err)}</p>`:''}${!d?(R.err?'':'<p class="hint">Загружаем…</p>'):`
+ <div class="kpis"><div class="kpi"><b>${money(d.revenue)}</b><span>выручка</span></div><div class="kpi"><b>${d.bills}</b><span>счетов</span></div><div class="kpi"><b>${money(d.avgCheck)}</b><span>средний чек</span></div><div class="kpi"><b>${money(d.service)}</b><span>из них обслуживание</span></div></div>
+ <p class="hint" style="margin:-4px 0 12px">Считаются только оплаченные счета (закрытые в «Зале»). Период: ${R.from===R.to?dmy(R.from):dmy(R.from)+' — '+dmy(R.to)}.</p>
+ ${d.byDay.length>1?`<section class="panel"><h2>По дням</h2>${bars(d.byDay.map(x=>({label:dmy(x.day).slice(0,5),value:x.revenue})))}</section>`:''}
+ <div class="grid2"><section class="panel"><h2>По оплате</h2>${bars(d.byMethod.map(x=>({label:PAY[x.method]||x.method,value:x.revenue})))}</section>
+ <section class="panel"><h2>Кабинки и столы</h2>${bars(d.byZone.map(x=>({label:x.zone.replace('Терраса, ',''),value:x.revenue})))}</section></div>
+ <section class="panel"><h2>Что берут чаще всего</h2><div class="table-wrap"><table class="table"><tbody>${d.top.map(i=>`<tr><td>${esc(i.name)}</td><td class="num">${i.qty} шт.</td><td class="num">${money(i.revenue)}</td></tr>`).join('')||'<tr><td class="hint">За этот период продаж нет</td></tr>'}</tbody></table></div></section>`}`}
+
+// ================= Настройки =================
+const U={list:null,err:'',ok:''};
+after.settings=async()=>{if(U.list)return;try{U.list=await api('GET','auth?a=users')}catch(e){U.err=e.message}if(page==='settings'&&!typing())renderPage()};
+function settingsPage(){const s=S.service;
+ return`<h1 style="margin-bottom:14px">Настройки</h1>${U.ok?`<p class="ok-note">${esc(U.ok)}</p>`:''}${U.err?`<p class="err">${esc(U.err)}</p>`:''}
+ <form class="panel" id="svcF"><h2>Обслуживание</h2><label class="check"><input type="checkbox" id="svcOn" ${s.enabled?'checked':''}> Брать процент за обслуживание</label>
+ <label class="field" style="max-width:220px"><span>Процент, %</span><input id="svcP" type="number" min="0" max="50" step="0.5" value="${s.percent}"></label>
+ <p class="hint">Гость видит процент в корзине, он же подставляется в счёт стола. В счёте его можно снять галочкой.</p><button class="btn btn--gold btn--sm">Сохранить</button></form>
+ <section class="panel"><div class="cat-h"><h2>Сотрудники</h2><button class="btn btn--sm" data-unew>+ Сотрудник</button></div>
+ <p class="hint">Администратор видит всё. Официант — заказы, зал, смену, брони и гостей; меню, отчёты и настройки ему недоступны.</p>
+ ${U.list?U.list.map(u=>`<div class="row-item ${u.active?'':'off'}"><span class="grow"><b>${esc(u.name||u.username)}</b> <span class="hint">· логин ${esc(u.username)} · ${u.role==='admin'?'администратор':'официант'}${u.active?'':' · отключён'}</span></span><button class="btn btn--sm btn--ghost" data-uedit="${u.id}">Изменить</button></div>`).join(''):'<p class="hint">Загружаем…</p>'}</section>
+ <form class="panel" id="pwF"><h2>Мой пароль</h2><div class="grid2"><label class="field"><span>Текущий пароль</span><input type="password" id="pwO" autocomplete="current-password" required></label><label class="field"><span>Новый пароль (от 6 символов)</span><input type="password" id="pwN" autocomplete="new-password" minlength="6" required></label></div><button class="btn btn--sm" style="margin-top:12px">Сменить пароль</button></form>`}
+function userDialog(id){const u=id?U.list.find(x=>x.id===id):{id:0,username:'',name:'',role:'staff',active:true};
+ openModal(`<h2>${id?'Сотрудник':'Новый сотрудник'}</h2><form id="uF"><label class="field"><span>Имя</span><input id="uN" value="${esc(u.name)}" maxlength="60" placeholder="Аида"></label>
+ <label class="field"><span>Логин (латиницей)</span><input id="uL" value="${esc(u.username)}" required autocapitalize="off" spellcheck="false" placeholder="aida"></label>
+ <label class="field"><span>Роль</span><select id="uR"><option value="staff" ${u.role!=='admin'?'selected':''}>Официант</option><option value="admin" ${u.role==='admin'?'selected':''}>Администратор</option></select></label>
+ <label class="field"><span>${id?'Новый пароль (оставьте пустым, чтобы не менять)':'Пароль (от 6 символов)'}</span><input id="uP" type="text" autocomplete="off" ${id?'':'required'}></label>
+ <label class="check"><input type="checkbox" id="uA" ${u.active?'checked':''}> Может входить</label>
+ <p class="err" id="mErr2"></p><div class="bill__actions"><button class="btn btn--gold">Сохранить</button><button type="button" class="btn btn--ghost" data-close>Отмена</button></div></form>`,
+ ()=>{(async()=>{try{await api('POST','auth?a=user',{id,name:$('uN').value.trim(),username:$('uL').value.trim(),role:$('uR').value,password:$('uP').value,active:$('uA').checked});U.list=await api('GET','auth?a=users');U.ok='Сотрудник сохранён';U.err='';closePop();renderPage()}catch(e){$('mErr2').textContent=e.message}})();return false})}
+
+// ================= события =================
+app.addEventListener('click',async e=>{const t=e.target;if(!S.me)return;
+ if(t.closest('[data-logout]')){logout();return}
+ if(t.closest('[data-sound]')){sound=!sound;store.set('soho-sound',sound);if(sound)beep();renderPage();return}
+ const os=t.closest('[data-ost]');if(os){if(os.dataset.ost==='cancelled'&&!confirm(`Отменить заказ №${os.dataset.num}?`))return;os.disabled=true;
+  try{await api('PATCH','orders?id='+os.dataset.oid,{status:os.dataset.ost});await poll()}catch(x){os.disabled=false;alert(x.message)}return}
+ const bl=t.closest('[data-bill]');if(bl){paidNote='';openBill(bl.dataset.bill);return}
+ const bv=t.closest('[data-bv]');if(bv){readNb();bkView=bv.dataset.bv;nbErr='';renderPage();return}
+ const bs=t.closest('[data-bs]');if(bs){bs.disabled=true;try{await api('PATCH','bookings?id='+bs.dataset.bid,{status:bs.dataset.bs});await poll()}catch(x){bs.disabled=false;alert('Не сохранилось: '+x.message)}return}
+ const bd=t.closest('[data-bd]');if(bd){const k=+bd.dataset.bd;bkDate=k?shiftDay(bkDate,k):today();renderPage();return}
+ const at=t.closest('[data-att]');if(at){$('nbZone').value=at.dataset.att;markAdmBusy();return}
+ const cs=t.closest('[data-chks]');if(cs){const inp=app.querySelector(`[data-chk="${CSS.escape(cs.dataset.chks)}"]`),v=Math.max(0,Math.round(+inp.value||0));cs.disabled=true;try{await api('PATCH','bookings?id='+cs.dataset.chks,{check:v});cs.textContent='Сохранено';poll()}catch(x){cs.disabled=false;alert('Не сохранилось: '+x.message)}return}
+ const cl=t.closest('[data-cl]');if(cl){crmOpen=cl.dataset.cl;crmNew=false;clErr='';if(page!=='guests')location.hash='guests';else{renderPage();scrollTo(0,0)}return}
+ if(t.closest('[data-crback]')){crmOpen=null;crmNew=false;renderPage();return}
+ const cf=t.closest('[data-crf]');if(cf){crmF=cf.dataset.crf;renderPage();return}
+ if(t.closest('[data-crnew]')){crmNew=true;crmOpen=null;clErr='';renderPage();return}
+ if(t.closest('[data-crcsv]')){csvDl();return}
+ if(t.closest('[data-crmass]')){crmMass=!crmMass;renderPage();return}
+ const mg=t.closest('[data-massgo]');if(mg){const tx=$('massT').value;store.set('soho-masstxt',tx);mg.href=`https://wa.me/${mg.dataset.ph}?text=${encodeURIComponent(tx)}`;mg.textContent='Отправлено ✓';return}
+ const tg=t.closest('[data-ctag]');if(tg){tg.setAttribute('aria-pressed',tg.getAttribute('aria-pressed')!=='true');return}
+ const cb=t.closest('[data-crbook]');if(cb){const g=guests().find(x=>x.id===cb.dataset.crbook);nb={...nb,name:g?g.name:'',phone:g?fmtPh(g.id):''};crmOpen=null;bkView='new';location.hash='book';return}
+ const mc=t.closest('[data-mc]');if(mc){const a=mc.dataset.mc,ci=+mc.dataset.ci;
+  if(a==='add')catDialog(null);else if(a==='edit')catDialog(ci);else{const j=a==='up'?ci-1:ci+1;[M.cats[ci],M.cats[j]]=[M.cats[j],M.cats[ci]];saveMenu();renderPage()}return}
+ const mi=t.closest('[data-mi]');if(mi){const a=mi.dataset.mi,ci=+mi.dataset.ci,ii=mi.dataset.ii==null?null:+mi.dataset.ii;
+  if(a==='toggle'){const it=M.cats[ci].items[ii];it.off=!it.off;saveMenu();renderPage()}else itemDialog(ci,a==='new'?null:ii);return}
+ if(t.closest('[data-print]')){document.body.classList.add('print-qr');window.print();document.body.classList.remove('print-qr');return}
+ const rp=t.closest('[data-rp]');if(rp){R.to=today();R.from=shiftDay(R.to,-+rp.dataset.rp);R.data=null;R.err='';renderPage();loadReport();return}
+ if(t.closest('[data-csv]')){try{const r=await fetch(`/api/reports?from=${R.from}&to=${R.to}&csv=1`,{headers:{authorization:'Bearer '+tok}});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'ошибка');dl(await r.blob(),`soho-${R.from}_${R.to}.csv`)}catch(x){alert('Не удалось скачать: '+x.message)}return}
+ if(t.closest('[data-unew]')){userDialog(0);return}
+ const ue=t.closest('[data-uedit]');if(ue){userDialog(+ue.dataset.uedit);return}});
+app.addEventListener('change',e=>{const id=e.target.id;if(!S.me)return;
+ if(id==='ordType'){ordType=e.target.value;store.set('soho-ordtype',ordType);renderPage()}
+ else if(id==='bkD'){bkDate=e.target.value||today();renderPage()}
+ else if(id==='nbDate'||id==='nbZone')markAdmBusy();
+ else if(id==='crmS'){crmS=e.target.value;renderPage()}
+ else if(id==='rFrom'||id==='rTo'){R.from=$('rFrom').value||R.from;R.to=$('rTo').value||R.to;if(R.from>R.to)R.to=R.from;R.data=null;R.err='';e.target.blur();renderPage();loadReport()}});
+app.addEventListener('input',e=>{if(e.target.id==='crmQ'){crmQ=e.target.value;const pos=e.target.selectionStart;renderPage();const q=$('crmQ');q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}});
+app.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();
+ if(f.id==='loginF'){const b=f.querySelector('button');b.disabled=true;$('lgE').textContent='';
+  try{const r=await api('POST','auth?a=login',{username:$('lgU').value.trim(),password:$('lgP').value});tok=r.token;try{localStorage.setItem('soho-staff',tok)}catch(x){}S.me=r.user;start()}
+  catch(x){b.disabled=false;$('lgE').textContent=x.message}return}
+ if(!S.me)return;
+ if(f.id==='shOpen')shiftAct(async()=>{SH.closed=null;await api('POST','shifts?a=open',{openingCash:Math.max(0,Math.round(+$('shOC').value||0))})});
+ else if(f.id==='shCash')shiftAct(()=>api('POST','shifts?a=cash',{kind:$('shK').value,amount:Math.round(+$('shA').value),note:$('shN').value.trim()}));
+ else if(f.id==='shClose'){if(!confirm('Закрыть смену?'))return;const cc=Math.round(+$('shCC').value),cn=$('shCN').value.trim();shiftAct(async()=>{SH.closed=await api('POST','shifts?a=close',{closingCash:cc,note:cn})})}
+ else if(f.id==='clF')saveClient(f);
+ else if(f.id==='qrF'){store.set('soho-qrbase',($('qrB').value.trim()||location.origin).replace(/\/?$/,'/'));renderPage()}
+ else if(f.id==='svcF'){try{const svc={enabled:$('svcOn').checked,percent:+$('svcP').value};await api('PUT','settings',{service:svc});S.service=svc;U.ok='Обслуживание сохранено';U.err=''}catch(x){U.err=x.message;U.ok=''}renderPage()}
+ else if(f.id==='pwF'){try{await api('POST','auth?a=pass',{old:$('pwO').value,new:$('pwN').value});U.ok='Пароль изменён';U.err=''}catch(x){U.err=x.message;U.ok=''}renderPage()}
+ else if(f.id==='nbF'){readNb();const z=zoneById(nb.zone);let er='';
+  if(!nb.date)er='Выберите дату';else if(!z)er='Выберите кабинку или стол';else if(z.kind==='ter'&&busyTables(nb.date).has(z.id))er='Этот стол уже занят на эту дату';else if(!nb.guests||nb.guests<1)er='Укажите количество гостей';else if(nb.guests>z.cap)er=`${z.label} — до ${z.cap} гостей`;else if(!nb.name)er='Укажите имя гостя';else if(!phoneOk(nb.phone))er='Проверьте номер телефона';
+  nbErr=er;$('nbErr').textContent=er;if(er)return;
+  const rec={cab:z.kind==='cab'?+z.id.slice(1):4,table:z.kind==='cab'?null:z.id,zone:z.label,date:nb.date,time:nb.time,guests:nb.guests,name:nb.name,phone:nb.phone,note:nb.note,status:'confirmed',src:'admin'};
+  const btn=f.querySelector('button[type=submit]');btn.disabled=true;
+  try{await api('POST','bookings',rec);nb={...nb,zone:'',name:'',phone:'',note:'',guests:4};bkDate=rec.date;bkView='list';nbErr='';await poll();renderPage()}catch(x){btn.disabled=false;nbErr='Не сохранилось: '+x.message;$('nbErr').textContent=nbErr}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()});
+
+// ================= старт =================
+async function start(){route();render();await poll(true)}
+if(tok){api('GET','auth?a=me').then(r=>{S.me=r.user;start()}).catch(()=>{if(!S.me)renderLogin()})}else renderLogin();
+}
+</script>
+</body>
+</html>

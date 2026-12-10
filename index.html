@@ -334,7 +334,6 @@ main{max-width:860px;margin:0 auto;padding:8px max(5vw,16px) 170px}
 </div></div>
 <div class="sheet" id="dsheet" role="dialog" aria-modal="true" aria-label="Блюдо"><div class="dish" id="dish"></div></div>
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="План кабинки"><span id="lbBox"></span><button id="lbX" aria-label="Закрыть">×</button></div>
-<div class="adm" id="adm" hidden role="dialog" aria-modal="true" aria-label="Админка SOHO"></div>
 <script>
 {
 const K='kitchen',B='bar',WA='77076990808';
@@ -404,7 +403,10 @@ const TT=[{"id": "Д1", "cap": 8, "label": "диван Д1", "x": 114, "y": 258,
 let tsel=null;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' ₸';
-const items={};C.forEach(c=>c.i.forEach((x,k)=>{const id=c.id+'-'+k;items[id]={id,name:x[0],desc:x[1]||'',price:x[2],vol:x[3]||'',f:x[4]||'',cat:c,img:(PH[c.id]>k)?`img/${c.id}-${k}.jpg`:(IMG[id]||''),big:BIG[id]||''}}));
+let CATS=C.map(c=>({id:c.id,g:c.g,t:c.t,n:c.n||'',items:c.i.map((x,k)=>{const id=c.id+'-'+k;return{id,name:x[0],desc:x[1]||'',price:x[2],vol:x[3]||'',f:x[4]||'',img:(PH[c.id]>k)?`img/${c.id}-${k}.jpg`:(IMG[id]||''),big:BIG[id]||''}})}));
+let items={},SVC={enabled:true,percent:15};
+function indexItems(){items={};CATS.forEach(c=>c.items.forEach(it=>{it.cat=c;items[it.id]=it}))}
+indexItems();
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 var CL=[],BK=[],ORD=[],LIVE=['new','confirmed','arrived'],sent=null,myTable=null;
 let view='menu',query='',order=store.get('soho-order',{}),cab=null,payMode='Наличные';
@@ -413,19 +415,19 @@ const tags=f=>(f.includes('n')?'<span class="tag n">NEW</span>':'')+(f.includes(
 const ctrl=id=>order[id]?`<div class="step"><button data-m="${id}" aria-label="Убрать одну">−</button><span>${order[id]}</span><button data-p="${id}" aria-label="Добавить ещё">+</button></div>`:`<button class="add" data-p="${id}" aria-label="Добавить в заказ">+</button>`;
 const priceHtml=it=>`<div class="pr">${money(it.price)}${it.vol?`<small>${esc(it.vol)}</small>`:''}</div>`;
 const row=it=>`<div class="it${it.img?' ph':''}" id="r-${it.id}" tabindex="0" role="button" aria-label="${esc(it.name)}, подробнее">${it.img?`<img src="${it.img}" alt="${esc(it.name)}" loading="lazy">`:''}<div class="nm">${esc(it.name)}${tags(it.f)}</div><div class="right">${priceHtml(it)}${ctrl(it.id)}</div>${it.desc?`<div class="ds">${esc(it.desc)}</div>`:''}</div>`;
-const infoHtml=`<section class="info"><div><h3>Часы работы</h3><p>Ежедневно 14:00–02:00<br>Пятница и суббота 14:00–04:00</p></div><div><h3>Обслуживание 15%</h3><p>Если у вас на что-то аллергия, пожалуйста, предупредите официанта.</p></div><div><h3>Контакты</h3><p>+7 707 699 08 08<br><a href="https://instagram.com/soho.kzo">@soho.kzo</a></p></div></section>`;
+const infoHtml=()=>`<section class="info"><div><h3>Часы работы</h3><p>Ежедневно 14:00–02:00<br>Пятница и суббота 14:00–04:00</p></div><div><h3>${SVC.enabled?'Обслуживание '+SVC.percent+'%':'Добро пожаловать'}</h3><p>Если у вас на что-то аллергия, пожалуйста, предупредите официанта.</p></div><div><h3>Контакты</h3><p>+7 707 699 08 08<br><a href="https://instagram.com/soho.kzo">@soho.kzo</a></p></div></section>`;
 let io;
 function spy(cats){if(io)io.disconnect();io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){chips.querySelectorAll('a').forEach(a=>{const on=a.dataset.c===e.target.id;a.classList.toggle('on',on);if(on)chips.scrollTo({left:a.offsetLeft-chips.clientWidth/2+a.clientWidth/2,behavior:'smooth'})})}})},{rootMargin:'-160px 0px -60% 0px'});cats.forEach(c=>{const el=$(c.id);if(el)io.observe(el)})}
-function totals(){let n=0,s=0;for(const id in order){if(!items[id]){delete order[id];continue}n+=order[id];s+=order[id]*items[id].price}return{n,s,sv:Math.round(s*.15)}}
+function totals(){let n=0,s=0;for(const id in order){if(!items[id]){delete order[id];continue}n+=order[id];s+=order[id]*items[id].price}return{n,s,sv:SVC.enabled?Math.round(s*SVC.percent/100):0}}
 function updateBar(){const t=totals();$('ob').classList.toggle('show',t.n>0&&view!=='delivery'&&view!=='booking');$('obL').textContent='Мой заказ · '+t.n+' поз.';$('obR').textContent=money(t.s)}
 const MBAN=`<aside class="mban" aria-label="Стейк Тибон"><div><span class="k">ХИТ МЕНЮ</span><h3>Стейк Тибон</h3><p>Стейк на кости, соус жу · 7 690 ₸</p><button class="sl" data-open="hot-1">Посмотреть</button></div></aside>`;
 function renderMenu(g){
  const q=query.trim().toLowerCase();let html='',cats=[];
  if(q){const hits=Object.values(items).filter(it=>(it.name+' '+it.desc+' '+it.cat.t).toLowerCase().includes(q));
   html=hits.length?`<section class="sec"><h2>Найдено: ${hits.length}</h2><div class="list">${hits.map(row).join('')}</div></section>`:`<div class="empty">Ничего не нашлось по запросу «${esc(query)}»</div>`;chips.innerHTML=''}
- else{cats=C.filter(c=>c.g===g);html=cats.map(c=>`<section class="sec" id="${c.id}"><h2>${esc(c.t)}</h2>${c.n?`<p class="note">${esc(c.n)}</p>`:''}<div class="list">${c.i.map((x,k)=>row(items[c.id+'-'+k])).join('')}</div></section>${c.id==='salads'?MBAN:''}`).join('');
+ else{cats=CATS.filter(c=>c.g===g);html=cats.map(c=>`<section class="sec" id="${c.id}"><h2>${esc(c.t)}</h2>${c.n?`<p class="note">${esc(c.n)}</p>`:''}<div class="list">${c.items.map(row).join('')}</div></section>${c.id==='salads'?MBAN:''}`).join('');
   chips.innerHTML=cats.map((c,k)=>`<a href="#${view}" data-c="${c.id}" class="${k?'':'on'}">${esc(c.t)}</a>`).join('')}
- main.innerHTML=html+infoHtml;spy(cats);
+ main.innerHTML=html+infoHtml();spy(cats);
 }
 function times(){const o=[];for(let m=14*60;m<=25*60+30;m+=30){const h=Math.floor(m/60)%24,mm=m%60;o.push(String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'))}return o}
 function today(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Almaty'}).format(new Date())}catch(e){return new Date().toISOString().slice(0,10)}}
@@ -453,7 +455,7 @@ function renderBooking(){
  <div class="err full" id="bErr"></div>
  <button class="go full" type="submit">Отправить заявку</button>
  <div class="full" id="bDone"></div>
- </form></section>`+infoHtml;
+ </form></section>`+infoHtml();
  chips.innerHTML='';markBusy();
 }
 function renderDelivery(){
@@ -470,7 +472,7 @@ function renderDelivery(){
  <button class="go full" type="submit">Отправить заказ</button>
  <div class="full" id="dDone"></div></form>`
  :`<ol class="steps"><li>Откройте «Меню» или «Бар» и добавьте блюда кнопкой «+».</li><li>Вернитесь сюда — корзина уже будет здесь.</li><li>Укажите адрес и отправьте заказ в WhatsApp.</li></ol><div class="row2"><button class="pri" data-go="menu">Открыть меню</button><button data-go="bar-menu">Открыть бар</button></div>`}
- </section>`+infoHtml;
+ </section>`+infoHtml();
  chips.innerHTML='';
 }
 function doneBox(el,text){const url='https://wa.me/'+WA+'?text='+encodeURIComponent(text);
@@ -490,7 +492,7 @@ function route(){const h=location.hash.slice(1);const v=['menu','bar-menu','book
 function refreshRow(id){const r=$('r-'+id);if(r)r.querySelector('.right').innerHTML=priceHtml(items[id])+ctrl(id)}
 function renderSheet(){const ids=Object.keys(order).filter(id=>items[id]);
  $('olist').innerHTML=ids.length?ids.map(id=>{const it=items[id];return`<div class="ol"><div><div class="nm">${esc(it.name)}</div><div class="ds">${money(it.price)}${it.vol?' · '+esc(it.vol):''}</div></div>${ctrl(id)}<div class="pr">${money(it.price*order[id])}</div></div>`}).join(''):'<div class="empty">Заказ пока пуст</div>';
- renderSend(ids.length);const t=totals();$('tot').innerHTML=ids.length?`<div><span>Сумма</span><span>${money(t.s)}</span></div><div><span>Обслуживание в зале 15%</span><span>${money(t.sv)}</span></div><div class="big"><span>Итого в зале</span><span>${money(t.s+t.sv)}</span></div>`:''}
+ renderSend(ids.length);const t=totals();$('tot').innerHTML=ids.length?`<div><span>Сумма</span><span>${money(t.s)}</span></div><div><span>Обслуживание в зале ${SVC.percent}%</span><span>${money(t.sv)}</span></div><div class="big"><span>Итого в зале</span><span>${money(t.s+t.sv)}</span></div>`:''}
 function change(id,d){order[id]=(order[id]||0)+d;if(order[id]<=0)delete order[id];store.set('soho-order',order);refreshRow(id);updateBar();if($('sheet').classList.contains('open'))renderSheet();if(view==='delivery')renderDelivery();if($('dsheet').classList.contains('open')&&$('dish').dataset.id===id)$('dCtrl').innerHTML=ctrl(id)}
 document.addEventListener('click',e=>{
  const p=e.target.closest('[data-p]'),m=e.target.closest('[data-m]'),cb=e.target.closest('[data-cab]'),z=e.target.closest('[data-zoom]'),go=e.target.closest('[data-go]'),py=e.target.closest('#pay button');
@@ -588,30 +590,18 @@ const DB=(()=>{
   async set(c,id,o){const a=lget(c),i=a.findIndex(x=>x.id===id);if(i<0)a.push({...o,id});else a[i]={...a[i],...o};save(c,a)},
   watch(c,f){(subs[c]=subs[c]||[]).push(f);f(lget(c))}};
  }
- let tok=null;try{tok=sessionStorage.getItem('soho-tok')}catch(e){}
  const last={};let timer=null,started=false;
  const emit=(c,a)=>{last[c]=a;(subs[c]||[]).forEach(f=>f(a))};
  async function call(method,path,data){
-  const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:data?JSON.stringify(data):undefined});
+  const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json'},body:data?JSON.stringify(data):undefined});
   const j=await r.json().catch(()=>({}));
-  if(r.status===401&&tok&&path!=='login'){api.logout();throw new Error('Сессия админки закончилась, войдите снова')}
   if(!r.ok)throw new Error(j.error||('Ошибка сервера '+r.status));
   return j}
- async function poll(){
-  clearTimeout(timer);
-  try{if(tok){const d=await call('GET','data');emit('orders',d.orders);emit('bookings',d.bookings);emit('clients',d.clients)}
-   else emit('bookings',await call('GET','busy'));
-   api.error=null}
-  catch(e){api.error=e.message||'нет связи'}
-  timer=setTimeout(poll,tok?5000:30000)}
+ async function poll(){clearTimeout(timer);
+  try{emit('bookings',await call('GET','bookings'));api.error=null}catch(e){api.error=e.message||'нет связи'}
+  timer=setTimeout(poll,30000)}
  const api={mode:'api',error:null,
-  get admin(){return !!tok},
-  async login(pin){const j=await call('POST','login',{pin});tok=j.token;try{sessionStorage.setItem('soho-tok',tok)}catch(e){}await poll()},
-  logout(){tok=null;try{sessionStorage.removeItem('soho-tok')}catch(e){}emit('orders',[]);emit('clients',[]);poll()},
-  async setPin(pin){await call('POST','pin',{pin})},
-  async add(c,o){const r=await call('POST',c,o);poll();return r.id},
-  async update(c,id,p){await call('PATCH',c+'?id='+encodeURIComponent(id),p);poll()},
-  async set(c,id,o){await call('PUT',c+'?id='+encodeURIComponent(id),o);poll()},
+  async add(c,o){const r=await call('POST',c,o);if(c==='bookings')poll();return r.id},
   watch(c,f){(subs[c]=subs[c]||[]).push(f);if(last[c])f(last[c]);if(!started){started=true;poll()}}};
  return api;
 })();
@@ -644,7 +634,7 @@ function sendOrder(){
  const zid=$('sTable').value,er=$('sErr');if(!zid){er.textContent='Выберите, где вы сидите';$('sTable').focus();return}
  const ids=Object.keys(order).filter(id=>items[id]);if(!ids.length)return;
  const t=totals(),z=zoneById(zid),btn=$('sendOrder');btn.disabled=true;btn.textContent='Отправляем…';er.textContent='';
- const rec={zoneId:zid,zone:z.label,items:ids.map(id=>({name:items[id].name,vol:items[id].vol,qty:order[id],price:items[id].price})),sum:t.s,sv:t.sv,total:t.s+t.sv,note:$('sNote').value.trim(),phone:$('sPhone').value.trim(),status:'new',ts:Date.now()};if(rec.phone&&!phoneOk(rec.phone)){btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent='Проверьте номер телефона или оставьте поле пустым';return}if(rec.phone)store.set('soho-guestphone',rec.phone);
+ const rec={zoneId:zid,zone:z.label,items:ids.map(id=>({id,name:items[id].name,vol:items[id].vol,qty:order[id],price:items[id].price})),sum:t.s,sv:t.sv,total:t.s+t.sv,note:$('sNote').value.trim(),phone:$('sPhone').value.trim(),status:'new',ts:Date.now()};if(rec.phone&&!phoneOk(rec.phone)){btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent='Проверьте номер телефона или оставьте поле пустым';return}if(rec.phone)store.set('soho-guestphone',rec.phone);
  DB.add('orders',rec).then(()=>{myTable=zid;try{sessionStorage.setItem('soho-table',zid)}catch(e){}
   sent={zone:z.label,sum:money(rec.total)};order={};store.set('soho-order',order);render();renderSheet();updateBar()})
  .catch(x=>{btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent=(x&&x.message&&!/fetch|network|load/i.test(x.message)?x.message+'. ':'Не удалось отправить — нет связи. ')+'Попробуйте ещё раз или позовите официанта.'})}
@@ -657,207 +647,16 @@ function markBusy(){const di=$('bDate');if(!di)return;const busy=busyTables(di.v
  document.querySelectorAll('#terr [data-tt]').forEach(b=>{const on=busy.has(b.dataset.tt);b.classList.toggle('busy',on);b.disabled=on;const s=TT.find(x=>x.id===b.dataset.tt);b.setAttribute('aria-label',`${s.label}, до ${s.cap} гостей${on?', занят':''}`)});
  if(tsel&&busy.has(tsel))setTable(null)}
 
-// ================= АДМИНКА (двойное нажатие на логотип) =================
-const PIN=()=>store.get('soho-pin','1234');
-let admOpen=false,admTab='orders',ordF='active',bkDate=today(),nb={zone:'',date:today(),time:'19:00',guests:4,name:'',phone:'',note:''},seen=null;
-const adm=$('adm');
-const O_ST={new:'Новый',accepted:'Готовится',served:'Подан',cancel:'Отменён'};
-const B_ST={new:'Новая заявка',confirmed:'Подтверждена',arrived:'Гости пришли',cancel:'Отменена'};
-let tapT=0;document.querySelector('.logo').addEventListener('click',()=>{const n=Date.now();if(n-tapT<450){tapT=0;openAdm()}else tapT=n});
-function openAdm(){admOpen=true;adm.hidden=false;document.body.style.overflow='hidden';
- const ok=DB.admin;
- if(ok)renderAdm();else{adm.innerHTML=`<form class="pin" id="pinF"><h2 style="margin:0;font:600 30px 'Cormorant Garamond',serif">Админка SOHO</h2><p class="note" style="margin:0">Введите PIN-код администратора</p><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN-код"><div class="err" id="pinE"></div><button class="go">Войти</button><button type="button" class="cp" style="min-height:44px;border-radius:12px" data-ax>Назад в меню</button></form>`;$('pinI').focus()}}
-function closeAdm(){admOpen=false;adm.hidden=true;document.body.style.overflow=''}
-function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.3,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.55)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-const newOrders=()=>ORD.filter(o=>o.status==='new').length,newBk=()=>BK.filter(b=>b.status==='new').length;
-function modeHtml(){return DB.mode==='local'?`<div class="mode">Демо-режим: это превью, данные хранятся только в этом браузере. На сайте soho-three.vercel.app всё сохраняется в общую базу.</div>`:DB.error?`<div class="mode">Нет связи с базой: ${esc(DB.error)}</div>`:''}
-function renderAdm(){
- const tabs=[['orders','Заказы',newOrders()],['bookings','Брони',newBk()],['newbook','Новая бронь',0],['crm','Гости (CRM)',0],['qr','QR столов',0],['set','Настройки',0]];
- adm.innerHTML=`<div class="ah"><div class="ah1"><h2>Админка SOHO</h2><button class="ax" data-ax aria-label="Закрыть админку">×</button></div><nav class="atabs">${tabs.map(([k,t,n])=>`<button data-atab="${k}" aria-pressed="${admTab===k}">${t}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav></div><div class="ab">${modeHtml()}<div id="admBody"></div></div>`;
- renderBody()}
-function updTabs(){adm.querySelectorAll('[data-atab]').forEach(b=>{const n=b.dataset.atab==='orders'?newOrders():b.dataset.atab==='bookings'?newBk():0;const lbl={orders:'Заказы',bookings:'Брони',newbook:'Новая бронь',crm:'Гости (CRM)',qr:'QR столов',set:'Настройки'}[b.dataset.atab];b.innerHTML=lbl+(n?`<span class="cnt">${n}</span>`:'')})}
-function renderBody(){const el=$('admBody');if(!el)return;
- if(admTab==='orders')el.innerHTML=ordersHtml();
- else if(admTab==='bookings')el.innerHTML=bookingsHtml();
- else if(admTab==='newbook'){el.innerHTML=newBookHtml();markAdmBusy()}
- else if(admTab==='crm')el.innerHTML=crmHtml();
- else if(admTab==='qr')el.innerHTML=qrHtml();
- else el.innerHTML=setHtml()}
-function oCard(o){const n=o.items.reduce((a,x)=>a+x.qty,0);
- const acts=o.status==='new'?`<button class="pri" data-os="accepted" data-oid="${esc(o.id)}">Принять</button><button class="bad" data-os="cancel" data-oid="${esc(o.id)}">Отменить</button>`:o.status==='accepted'?`<button class="pri" data-os="served" data-oid="${esc(o.id)}">Подано</button><button class="bad" data-os="cancel" data-oid="${esc(o.id)}">Отменить</button>`:'';
- return`<article class="ocard st-${esc(o.status)}"><header><b>${esc(o.zone)}</b><span class="badge">${O_ST[o.status]||esc(o.status)}</span></header>
- <div class="meta">${hm(o.ts)} · ${n} поз. · ${money(o.sum)} + 15% = <b style="color:var(--ink)">${money(o.total)}</b></div>
- <ul>${o.items.map(x=>`<li><span>${x.qty} ×</span>${esc(x.name)}${x.vol?' ('+esc(x.vol)+')':''}<i>${money(x.price*x.qty)}</i></li>`).join('')}</ul>
- ${o.note?`<p class="onote">Комментарий: ${esc(o.note)}</p>`:''}${acts?`<div class="acts">${acts}</div>`:''}</article>`}
-function ordersHtml(){const td=today();
- const list=ordF==='active'?ORD.filter(o=>o.status==='new'||o.status==='accepted'):ORD.filter(o=>dayOf(o.ts)===td);
- const sum=ORD.filter(o=>dayOf(o.ts)===td&&o.status!=='cancel').reduce((a,o)=>a+o.total,0);
- return`<div class="seg"><button data-of="active" aria-pressed="${ordF==='active'}">Активные</button><button data-of="today" aria-pressed="${ordF==='today'}">Все за сегодня</button></div>
- <p class="note" style="margin:0 0 10px">Сегодня по заказам со столов: <b>${money(sum)}</b></p>
- ${list.length?list.map(oCard).join(''):`<div class="empty2">${ordF==='active'?'Новых заказов нет. Когда гость отправит заказ со стола, он появится здесь со звуком.':'Сегодня заказов со столов ещё не было.'}</div>`}`}
-function bCard(b){const ph=String(b.phone||'').replace(/\D/g,''),wa=ph.length>=10?'7'+ph.slice(-10):'';
- const msg=`Здравствуйте, ${b.name}! Ваша бронь в SOHO подтверждена: ${b.zone}, ${dmy(b.date)} в ${b.time}, гостей: ${b.guests}. Ждём вас!`;
- const acts=b.status==='new'?`<button class="pri" data-bs="confirmed" data-bid="${esc(b.id)}">Подтвердить</button><button class="bad" data-bs="cancel" data-bid="${esc(b.id)}">Отклонить</button>`:b.status==='confirmed'?`<button class="pri" data-bs="arrived" data-bid="${esc(b.id)}">Гости пришли</button><button class="bad" data-bs="cancel" data-bid="${esc(b.id)}">Отменить</button>`:'';
- return`<article class="ocard st-${esc(b.status)}"><header><b>${esc(b.zone)}</b><span class="badge">${B_ST[b.status]||esc(b.status)}</span></header>
- <div class="meta">${dmy(b.date)} в ${esc(b.time)} · гостей: ${esc(b.guests)} · ${b.src==='admin'?'записал администратор':'заявка с сайта'}</div>
- <ul><li><span>👤</span>${esc(b.name)}</li><li><span>📞</span><a href="tel:+${esc(wa||ph)}">${esc(b.phone)}</a></li></ul>
- ${b.note?`<p class="onote">${esc(b.note)}</p>`:''}
- ${b.status==='arrived'?`<div class="chk"><label>Сумма чека, ₸<input type="number" inputmode="numeric" min="0" data-chk="${esc(b.id)}" value="${b.check||''}" placeholder="Для CRM"></label><button data-chks="${esc(b.id)}">Сохранить</button></div>`:''}
- <div class="acts">${acts}${pkey(b.phone)?`<button data-cl="${pkey(b.phone)}">Карточка гостя</button>`:''}${wa?`<a href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp клиенту</a>`:''}</div></article>`}
-function bookingsHtml(){const nw=BK.filter(b=>b.status==='new').sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
- const day=BK.filter(b=>b.date===bkDate&&b.status!=='new').sort((a,b)=>a.time.localeCompare(b.time));
- const guests=day.filter(b=>b.status!=='cancel').reduce((a,b)=>a+(+b.guests||0),0);
- return`${nw.length?`<h3>Новые заявки — нужно позвонить и подтвердить (${nw.length})</h3>${nw.map(bCard).join('')}`:''}
- <h3>Брони на день</h3><div class="datebar"><button data-bd="-1" aria-label="Предыдущий день">‹</button><input type="date" id="bkD" value="${bkDate}"><button data-bd="1" aria-label="Следующий день">›</button><button data-bd="0">Сегодня</button></div>
- <p class="note" style="margin:0 0 10px">${dmy(bkDate)}: броней ${day.filter(b=>b.status!=='cancel').length}, гостей ${guests}</p>
- ${day.length?day.map(bCard).join(''):'<div class="empty2">На этот день подтверждённых броней нет.</div>'}`}
-function newBookHtml(){const tsc=`<div class="tscroll"><div class="tmap"><img src="img/terrasa-plan.png" alt="План террасы">${TT.map(s=>`<button type="button" class="tb${s.rnd?' rnd':''}" data-att="${s.id}" aria-pressed="${nb.zone===s.id}" aria-label="${s.label}, до ${s.cap} гостей" style="left:${pc(s.x,PL.x,PL.w)};top:${pc(s.y,PL.y,PL.h)};width:${pc(s.x+s.w,s.x,PL.w)};height:${pc(s.y+s.h,s.y,PL.h)}"></button>`).join('')}</div></div>`;
- return`<p class="note" style="margin:0">Бронь по звонку или от гостя в зале. Красным на плане — столы, уже занятые на выбранную дату.</p>
- <form class="form" id="nbF" novalidate>
- <label>Дата<input type="date" id="nbDate" value="${esc(nb.date)}"></label>
- <label>Время<select id="nbTime">${times().map(t=>`<option ${t===nb.time?'selected':''}>${t}</option>`).join('')}</select></label>
- <label class="full">Кабинка или стол<select id="nbZone"><option value="">Выберите</option>${zoneOptions(nb.zone)}</select></label>
- <div class="full"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Или нажмите стол на плане террасы</div>${tsc}</div>
- <label>Гостей<input type="number" id="nbGuests" min="1" inputmode="numeric" value="${esc(nb.guests)}"></label>
- <label>Имя гостя<input id="nbName" value="${esc(nb.name)}"></label>
- <label class="full">Телефон<input id="nbPhone" type="tel" placeholder="+7 7__ ___ __ __" value="${esc(nb.phone)}"></label>
- <label class="full">Комментарий<textarea id="nbNote" placeholder="Предоплата, торт, украшения…">${esc(nb.note)}</textarea></label>
- <div class="err full" id="nbErr"></div><button class="go full" type="submit">Забронировать</button><div class="full" id="nbDone"></div></form>`}
-function readNb(){if(!$('nbF'))return;nb={zone:$('nbZone').value,date:$('nbDate').value,time:$('nbTime').value,guests:+$('nbGuests').value,name:$('nbName').value.trim(),phone:$('nbPhone').value.trim(),note:$('nbNote').value.trim()}}
-function markAdmBusy(){if(!$('nbF'))return;const busy=busyTables($('nbDate').value);
- adm.querySelectorAll('[data-att]').forEach(b=>{const on=busy.has(b.dataset.att);b.classList.toggle('busy',on);b.disabled=on;b.setAttribute('aria-pressed',b.dataset.att===$('nbZone').value)});
- $('nbZone').querySelectorAll('option').forEach(o=>{const z=zoneById(o.value);if(z&&o.value[0]!=='K'){o.disabled=busy.has(o.value);o.textContent=z.label.replace('Терраса, ','')+(busy.has(o.value)?' — занят':'')}})}
-function qrBase(){return store.get('soho-qrbase',location.href.split('#')[0].split('?')[0])}
-function qrHtml(){const base=qrBase();
- return`<div class="noprint"><p class="note" style="margin:0 0 8px">Распечатайте и поставьте QR на каждый стол. Гость сканирует — меню открывается с номером его стола, и заказ сразу приходит во вкладку «Заказы».</p>
- <label style="display:grid;gap:6px;font-weight:600;font-size:14px">Адрес сайта с меню<input id="qrB" value="${esc(base)}" style="min-height:44px;border-radius:12px;border:1px solid var(--line);padding:0 10px;font-size:15px"></label>
- <div class="seg" style="margin-top:10px"><button data-qrsave>Обновить QR</button><button data-print>Печать</button></div></div>
- <div class="qrgrid">${ZONES.map(z=>{const u=base+'?stol='+encodeURIComponent(z.id);return`<div class="qrc"><b>${esc(z.label)}</b><img loading="lazy" alt="QR: ${esc(z.label)}" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=${encodeURIComponent(u)}"><small>${esc(u)}</small></div>`}).join('')}</div>`}
-function setHtml(){return`<form class="form" id="pinSet"><label class="full">Новый PIN-код админки<input id="pinN" inputmode="numeric" maxlength="8" placeholder="4–8 цифр"></label><div class="err full" id="pinSE"></div><button class="go full">Сохранить PIN</button></form>
- <div class="form" style="display:block"><b>Связь между телефонами</b><p class="note">${DB.mode==='api'?'Подключено к базе Neon: заказы, брони и гости с любых телефонов приходят сюда, обновление каждые 5 секунд.':'Сейчас демо-режим (превью): данные видны только в этом браузере.'}</p></div>
- <button class="go" style="margin-top:14px;background:none;color:var(--ink);border:1px solid var(--line)" data-logout>Выйти из админки</button>`}
-adm.addEventListener('click',e=>{const t=e.target;
- if(t.closest('[data-ax]')){closeAdm();return}
- if(crmClick(t))return;
- const tb=t.closest('[data-atab]');if(tb){readNb();admTab=tb.dataset.atab;adm.querySelectorAll('[data-atab]').forEach(b=>b.setAttribute('aria-pressed',b===tb));renderBody();return}
- const of=t.closest('[data-of]');if(of){ordF=of.dataset.of;renderBody();return}
- const os=t.closest('[data-os]');if(os){os.disabled=true;DB.update('orders',os.dataset.oid,{status:os.dataset.os}).catch(er=>{os.disabled=false;alert('Не сохранилось: '+er.message)});return}
- const bs=t.closest('[data-bs]');if(bs){bs.disabled=true;DB.update('bookings',bs.dataset.bid,{status:bs.dataset.bs}).catch(er=>{bs.disabled=false;alert('Не сохранилось: '+er.message)});return}
- const bd=t.closest('[data-bd]');if(bd){const k=+bd.dataset.bd;if(!k)bkDate=today();else{const d=new Date(bkDate+'T12:00:00');d.setDate(d.getDate()+k);bkDate=d.toISOString().slice(0,10)}renderBody();return}
- const at=t.closest('[data-att]');if(at){$('nbZone').value=at.dataset.att;markAdmBusy();return}
- if(t.closest('[data-qrsave]')){store.set('soho-qrbase',$('qrB').value.trim()||qrBase());renderBody();return}
- if(t.closest('[data-print]')){window.print();return}
- if(t.closest('[data-logout]')){DB.logout();closeAdm()}});
-adm.addEventListener('change',e=>{if(e.target.id==='crmS'){crmS=e.target.value;renderBody();return}if(e.target.id==='bkD'){bkDate=e.target.value||today();renderBody()}if(e.target.id==='nbDate'||e.target.id==='nbZone'){markAdmBusy()}});
-adm.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
- if(f.id==='clF'){saveClient(f);return}
- if(f.id==='pinF'){const bt=f.querySelector('.go');bt.disabled=true;DB.login($('pinI').value.trim()).then(()=>{seen=null;renderAdm()}).catch(er=>{bt.disabled=false;$('pinE').textContent=er.message||'Неверный PIN';$('pinI').value='';$('pinI').focus()})}
- if(f.id==='pinSet'){const v=$('pinN').value.trim();if(!/^\d{4,8}$/.test(v)){$('pinSE').textContent='PIN — от 4 до 8 цифр';return}DB.setPin(v).then(()=>{$('pinSE').style.color='#1f9a4f';$('pinSE').textContent=DB.mode==='api'?'PIN сохранён для всех устройств':'PIN сохранён на этом устройстве';$('pinN').value=''}).catch(er=>{$('pinSE').textContent=er.message})}
- if(f.id==='nbF'){readNb();const z=zoneById(nb.zone);let er='';
-  if(!nb.date)er='Выберите дату';else if(!z)er='Выберите кабинку или стол';else if(z.id[0]!=='K'&&busyTables(nb.date).has(z.id))er='Этот стол уже занят на эту дату';else if(!nb.guests||nb.guests<1)er='Укажите количество гостей';else if(nb.guests>z.cap)er=`${z.label} — до ${z.cap} гостей`;else if(!nb.name)er='Укажите имя гостя';else if(!phoneOk(nb.phone))er='Проверьте номер телефона';
-  $('nbErr').textContent=er;if(er)return;
-  const rec={cab:z.id[0]==='K'?+z.id.slice(1):4,table:z.id[0]==='K'?null:z.id,zone:z.label,date:nb.date,time:nb.time,guests:nb.guests,name:nb.name,phone:nb.phone,note:nb.note,status:'confirmed',src:'admin',ts:Date.now()};
-  const btn=f.querySelector('button[type=submit]');btn.disabled=true;
-  DB.add('bookings',rec).then(()=>{nb={...nb,zone:'',name:'',phone:'',note:'',guests:4};bkDate=rec.date;admTab='bookings';renderAdm();})
-  .catch(er2=>{btn.disabled=false;$('nbErr').textContent='Не сохранилось: '+er2.message})}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&admOpen)closeAdm()});
-adm.addEventListener('input',e=>{if(e.target.id==='crmQ'){crmQ=e.target.value;const pos=e.target.selectionStart;renderBody();const q=$('crmQ');q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}});
+// ================= вход для сотрудников: двойное нажатие на логотип =================
+let tapT=0;document.querySelector('.logo').addEventListener('click',()=>{const n=Date.now();if(n-tapT<450){tapT=0;location.href=USE_API?'/admin':'https://soho-three.vercel.app/admin'}else tapT=n});
+DB.watch('bookings',a=>{if(a){BK=a;markBusy()}});
 
-function onOrders(a){if(a===null){if(admOpen)renderAdm();return}ORD=a;
- const ids=new Set(ORD.filter(o=>o.status==='new').map(o=>o.id));
- if(seen&&admOpen&&[...ids].some(id=>!seen.has(id)))beep();seen=ids;
- if(admOpen&&$('admBody')){updTabs();if(admTab==='orders'||(admTab==='crm'&&!$('clF')))renderBody()}}
-function onBookings(a){if(a===null){if(admOpen)renderAdm();return}BK=a;markBusy();
- if(admOpen&&$('admBody')){updTabs();if(admTab==='bookings'||(admTab==='crm'&&!$('clF')))renderBody();if(admTab==='newbook')markAdmBusy()}}
-DB.watch('orders',onOrders);DB.watch('bookings',onBookings);
-
-// ================= CRM: база гостей =================
-function pkey(ph){const d=String(ph||'').replace(/\D/g,'');return d.length>=10?'7'+d.slice(-10):''}
-const fmtPh=k=>k?`+7 ${k.slice(1,4)} ${k.slice(4,7)} ${k.slice(7,9)} ${k.slice(9,11)}`:'';
-const TAGS={vip:'VIP',black:'Чёрный список'};
-let crmQ='',crmF='all',crmS='last',crmOpen=null,crmNew=false;
-function guests(){const m=new Map(),get=k=>{if(!m.has(k))m.set(k,{id:k,name:'',visits:0,spent:0,first:0,last:0,bookings:0,orders:0,cancels:0,hist:[],tags:[],birthday:'',note:'',days:new Set()});return m.get(k)};
- const tsOf=b=>b.date?new Date(b.date+'T'+(b.time||'12:00')+':00').getTime():b.ts;
- BK.forEach(b=>{const k=pkey(b.phone);if(!k)return;const g=get(k);g.name=g.name||b.name;g.bookings++;const t=tsOf(b);
-  if(b.status==='arrived'){g.days.add(dayOf(t));g.spent+=+b.check||0;g.last=Math.max(g.last,t);g.first=g.first?Math.min(g.first,t):t}
-  if(b.status==='cancel')g.cancels++;
-  g.hist.push({t,txt:`Бронь: ${b.zone}, ${b.guests} гост.`,st:B_ST[b.status]||b.status,sum:b.status==='arrived'&&b.check?+b.check:0})});
- ORD.forEach(o=>{const k=pkey(o.phone);if(!k||o.status==='cancel')return;const g=get(k);g.orders++;g.spent+=o.total||0;
-  const day=dayOf(o.ts);g.days.add(day);
-  g.last=Math.max(g.last,o.ts);g.first=g.first?Math.min(g.first,o.ts):o.ts;
-  g.hist.push({t:o.ts,txt:`Заказ со стола: ${o.zone}, ${o.items.reduce((a,x)=>a+x.qty,0)} поз.`,st:O_ST[o.status]||o.status,sum:o.total})});
- m.forEach(g=>{g.visits=g.days.size});
- CL.forEach(c=>{const g=get(c.id);if(c.name)g.name=c.name;g.tags=c.tags||[];g.birthday=c.birthday||'';g.note=c.note||'';g.created=c.created||0;g.manualVisits=+c.manualVisits||0;g.manualSpent=+c.manualSpent||0;g.visits+=g.manualVisits;g.spent+=g.manualSpent;if(!g.first&&c.created)g.first=c.created});
- m.forEach(g=>{g.hist.sort((a,b)=>b.t-a.t);g.avg=g.visits?Math.round(g.spent/g.visits):0});
- return [...m.values()]}
-function bdSoon(bd,days){if(!bd)return false;const [,mm,dd]=bd.split('-');const now=new Date(today()+'T00:00:00');for(let i=0;i<=days;i++){const d=new Date(now);d.setDate(d.getDate()+i);if(d.getMonth()+1===+mm&&d.getDate()===+dd)return true}return false}
-const DAY=864e5;
-function autoTags(g){const t=[];if(g.tags.includes('vip'))t.push(['vip','VIP']);if(g.tags.includes('black'))t.push(['black','Чёрный список']);
- if(g.visits>=3)t.push(['reg','Постоянный']);else if(g.visits<=1&&(!g.first||Date.now()-g.first<30*DAY))t.push(['new','Новый']);
- if(g.last&&Date.now()-g.last>45*DAY)t.push(['lost','Давно не был']);if(bdSoon(g.birthday,14))t.push(['bd','День рождения скоро']);return t}
-function crmList(){const all=guests(),q=crmQ.trim().toLowerCase(),qd=crmQ.replace(/\D/g,'');
- let l=all.filter(g=>{const tg=autoTags(g).map(x=>x[0]);
-  if(crmF==='vip'&&!tg.includes('vip'))return false;if(crmF==='reg'&&!tg.includes('reg'))return false;if(crmF==='new'&&!tg.includes('new'))return false;
-  if(crmF==='lost'&&!tg.includes('lost'))return false;if(crmF==='bd'&&!tg.includes('bd'))return false;if(crmF==='black'&&!tg.includes('black'))return false;
-  if(q&&!(g.name.toLowerCase().includes(q)||(qd.length>=3&&g.id.includes(qd))))return false;return true});
- const by={last:(a,b)=>b.last-a.last,spent:(a,b)=>b.spent-a.spent,visits:(a,b)=>b.visits-a.visits,name:(a,b)=>a.name.localeCompare(b.name,'ru')}[crmS];
- return {all,l:l.sort(by)}}
-function crmHtml(){if(crmNew||crmOpen)return cardHtml();
- const {all,l}=crmList(),mon=Date.now()-30*DAY;
- const reg=all.filter(g=>g.visits>=3).length,nw=all.filter(g=>g.first&&g.first>mon).length,tot=all.reduce((a,g)=>a+g.spent,0),vis=all.reduce((a,g)=>a+g.visits,0);
- const F=[['all','Все'],['reg','Постоянные'],['vip','VIP'],['new','Новые'],['lost','Давно не были'],['bd','Дни рождения'],['black','Чёрный список']];
- return`<div class="kpi"><div><b>${all.length}</b><span>гостей в базе</span></div><div><b>${nw}</b><span>новых за 30 дней</span></div><div><b>${reg}</b><span>постоянных (3+ визита)</span></div><div><b>${vis?money(Math.round(tot/vis)):'—'}</b><span>средний чек</span></div></div>
- <div class="crmtop"><input id="crmQ" type="search" placeholder="Поиск по имени или телефону" value="${esc(crmQ)}"><select id="crmS" aria-label="Сортировка"><option value="last" ${crmS==='last'?'selected':''}>Недавние</option><option value="spent" ${crmS==='spent'?'selected':''}>По сумме</option><option value="visits" ${crmS==='visits'?'selected':''}>По визитам</option><option value="name" ${crmS==='name'?'selected':''}>По имени</option></select></div>
- <div class="seg">${F.map(([k,t])=>`<button data-crf="${k}" aria-pressed="${crmF===k}">${t}</button>`).join('')}</div>
- <div class="crmtop"><button class="pri" data-crnew>+ Добавить гостя</button><button data-crcsv>Скачать базу (Excel/CSV)</button><button data-crmass>Рассылка в WhatsApp</button></div>
- <div id="crmMass"></div>
- ${l.length?l.map(g=>`<button class="cli" data-cl="${g.id}"><span class="av">${esc((g.name||'?')[0].toUpperCase())}</span><span><b>${esc(g.name||'Без имени')}${autoTags(g).map(([c,t])=>`<span class="tg ${c}">${t}</span>`).join('')}</b><small>${fmtPh(g.id)}${g.last?' · был '+dmy(dayOf(g.last)):''}</small></span><span class="r"><b>${money(g.spent)}</b><br>${g.visits} виз.</span></button>`).join('')
- :`<div class="empty2">${all.length?'Никого не нашлось по этому фильтру.':'База гостей пополняется сама: из броней (по телефону) и из заказов со столов, где гость указал телефон. Можно добавить гостя вручную.'}</div>`}`}
-function cardHtml(){const g=crmNew?{id:'',name:'',tags:[],birthday:'',note:'',visits:0,spent:0,bookings:0,orders:0,cancels:0,hist:[],avg:0,manualVisits:0,manualSpent:0}:guests().find(x=>x.id===crmOpen);
- if(!g){crmOpen=null;return crmHtml()}
- const msg=`Здравствуйте, ${g.name||''}! Это SOHO karaoke. `;
- return`<button class="ax" data-crback style="width:auto;padding:0 14px;margin-bottom:10px;font-size:15px;font-weight:700">‹ Назад к списку</button>
- ${crmNew?'':`<div class="kpi"><div><b>${g.visits}</b><span>визитов</span></div><div><b>${money(g.spent)}</b><span>потратил всего</span></div><div><b>${g.avg?money(g.avg):'—'}</b><span>средний чек</span></div><div><b>${g.bookings}</b><span>броней${g.cancels?`, отмен ${g.cancels}`:''}</span></div></div>
- <div class="crmtop">${g.id?`<a class="ax" style="display:grid;place-items:center;text-decoration:none;color:var(--ink);padding:0 14px;width:auto;font-size:15px;font-weight:700" href="tel:+${g.id}">Позвонить</a><a class="ax" style="display:grid;place-items:center;text-decoration:none;color:#fff;background:#167a42;border-color:#167a42;padding:0 14px;width:auto;font-size:15px;font-weight:700" target="_blank" rel="noopener" href="https://wa.me/${g.id}?text=${encodeURIComponent(msg)}">WhatsApp</a>`:''}<button class="pri" data-crbook="${g.id}">Новая бронь</button></div>`}
- <form class="form" id="clF" novalidate>
- <label>Имя<input id="clName" value="${esc(g.name)}"></label>
- <label>Телефон<input id="clPhone" type="tel" value="${esc(g.id?fmtPh(g.id):'')}" ${crmNew?'':'readonly'}></label>
- <label>День рождения<input id="clBd" type="date" value="${esc(g.birthday)}"></label>
- <div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Метки</div><div class="seg2" style="flex-wrap:wrap">${Object.entries(TAGS).map(([k,t])=>`<button type="button" data-ctag="${k}" aria-pressed="${g.tags.includes(k)}">${t}</button>`).join('')}</div></div>
- <label>Визиты до приложения<input id="clMv" type="number" min="0" inputmode="numeric" value="${g.manualVisits||''}" placeholder="0"></label>
- <label>Сумма до приложения, ₸<input id="clMs" type="number" min="0" inputmode="numeric" value="${g.manualSpent||''}" placeholder="0"></label>
- <label class="full">Заметки<textarea id="clNote" placeholder="Любит кабинку 2, аллергия на орехи, всегда заказывает Тибон…">${esc(g.note)}</textarea></label>
- <div class="err full" id="clErr"></div><button class="go full">${crmNew?'Добавить гостя':'Сохранить'}</button></form>
- ${crmNew?'':`<h3>История</h3>${g.hist.length?`<ul class="hist">${g.hist.map(h=>`<li><div>${esc(h.txt)}<br><span>${dmy(dayOf(h.t))} · ${esc(h.st)}</span></div><b>${h.sum?money(h.sum):''}</b></li>`).join('')}</ul>`:'<div class="empty2">Пока нет визитов в приложении</div>'}`}`}
-function csvDl(){const {l}=crmList(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
- const rows=[['Имя','Телефон','Визиты','Потратил','Средний чек','Брони','Отмены','Последний визит','День рождения','Метки','Заметки'],...l.map(g=>[g.name,'+'+g.id,g.visits,g.spent,g.avg,g.bookings,g.cancels,g.last?dmy(dayOf(g.last)):'',g.birthday?dmy(g.birthday):'',autoTags(g).map(x=>x[1]).join(', '),g.note])];
- const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`soho-gosti-${today()}.csv`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
-function massHtml(){const {l}=crmList(),txt=store.get('soho-masstxt','Здравствуйте! Ждём вас в SOHO karaoke 🎤 Для постоянных гостей — скидка 10% до конца недели.');
- return`<div class="form" style="display:block"><b>Рассылка выбранным гостям (${l.length})</b><p class="note">WhatsApp не разрешает массовую отправку с обычного номера, поэтому нажимайте «Отправить» у каждого гостя — текст уже вставлен.</p>
- <textarea id="massT" style="width:100%;min-height:90px;border-radius:12px;border:1px solid var(--line);padding:10px;font-size:15px;background:var(--bg)">${esc(txt)}</textarea>
- <ul class="hist" style="margin-top:10px">${l.map(g=>`<li><div>${esc(g.name||'Без имени')}<br><span>${fmtPh(g.id)}</span></div><a data-massgo href="https://wa.me/${g.id}" data-ph="${g.id}" target="_blank" rel="noopener" style="align-self:center;color:#167a42;font-weight:800">Отправить</a></li>`).join('')}</ul></div>`}
-function crmClick(t){
- const cl=t.closest('[data-cl]');if(cl){admTab='crm';crmOpen=cl.dataset.cl;crmNew=false;adm.querySelectorAll('[data-atab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.atab==='crm'));renderBody();adm.scrollTo(0,0);return true}
- if(t.closest('[data-crback]')){crmOpen=null;crmNew=false;renderBody();return true}
- const f=t.closest('[data-crf]');if(f){crmF=f.dataset.crf;renderBody();return true}
- if(t.closest('[data-crnew]')){crmNew=true;crmOpen=null;renderBody();return true}
- if(t.closest('[data-crcsv]')){csvDl();return true}
- if(t.closest('[data-crmass]')){const m=$('crmMass');m.innerHTML=m.innerHTML?'':massHtml();return true}
- const mg=t.closest('[data-massgo]');if(mg){const tx=$('massT').value;store.set('soho-masstxt',tx);mg.href=`https://wa.me/${mg.dataset.ph}?text=${encodeURIComponent(tx)}`;mg.textContent='Отправлено ✓';return false}
- const tg=t.closest('[data-ctag]');if(tg){tg.setAttribute('aria-pressed',tg.getAttribute('aria-pressed')!=='true');return true}
- const bk=t.closest('[data-crbook]');if(bk){const g=guests().find(x=>x.id===bk.dataset.crbook);nb={...nb,name:g?g.name:'',phone:g?fmtPh(g.id):''};admTab='newbook';crmOpen=null;adm.querySelectorAll('[data-atab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.atab==='newbook'));renderBody();return true}
- const cs=t.closest('[data-chks]');if(cs){const inp=adm.querySelector(`[data-chk="${CSS.escape(cs.dataset.chks)}"]`),v=Math.max(0,Math.round(+inp.value||0));cs.disabled=true;DB.update('bookings',cs.dataset.chks,{check:v}).then(()=>{cs.textContent='Сохранено'}).catch(er=>{cs.disabled=false;alert('Не сохранилось: '+er.message)});return true}
- return false}
-function saveClient(f){const k=crmNew?pkey($('clPhone').value):crmOpen,er=$('clErr');
- if(!k){er.textContent='Проверьте номер телефона';return}const name=$('clName').value.trim();if(!name){er.textContent='Укажите имя';return}
- if(crmNew&&guests().some(g=>g.id===k)){er.textContent='Гость с таким номером уже есть в базе';return}
- const tags=[...adm.querySelectorAll('[data-ctag][aria-pressed=true]')].map(b=>b.dataset.ctag);
- const rec={name,birthday:$('clBd').value,tags,note:$('clNote').value.trim(),manualVisits:Math.max(0,+$('clMv').value||0),manualSpent:Math.max(0,+$('clMs').value||0)};
- if(crmNew)rec.created=Date.now();
- const btn=f.querySelector('.go');btn.disabled=true;
- DB.set('clients',k,rec).then(()=>{crmNew=false;crmOpen=k;renderBody()}).catch(e=>{btn.disabled=false;er.textContent='Не сохранилось: '+e.message})}
-function onClients(a){if(a===null){if(admOpen)renderAdm();return}CL=a;if(admOpen&&admTab==='crm'&&$('admBody')&&!$('clF'))renderBody()}
-DB.watch('clients',onClients);
+// ================= меню и процент обслуживания из базы =================
+if(USE_API)fetch('/api/menu').then(r=>r.ok?r.json():null).then(d=>{if(!d)return;
+ if(d.service)SVC=d.service;
+ if(d.menu&&Array.isArray(d.menu.cats)){CATS=d.menu.cats.filter(c=>!c.off).map(c=>({...c,items:c.items.filter(i=>!i.off)})).filter(c=>c.items.length);indexItems();
+  let ch=false;for(const id in order)if(!items[id]){delete order[id];ch=true}if(ch)store.set('soho-order',order)}
+ render();renderSheet();updateBar()}).catch(()=>{});
 }
 </script>
 </body>

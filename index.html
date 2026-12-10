@@ -509,7 +509,7 @@ document.addEventListener('submit',e=>{
   const rec={cab:c.id,table:c.terrace?tsel:null,zone:c.terrace?'Терраса, '+tObj().label:c.name,date:v.date,time:v.time,guests:g,name:v.name,phone:v.phone,note:v.note,status:'new',src:'client',ts:Date.now()};
   const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Отправляем…';
   DB.add('bookings',rec).then(()=>{btn.textContent='Заявка отправлена';$('bDone').innerHTML=`<div class="sent"><b>Заявка отправлена администратору</b><span>${esc(rec.zone)}, ${da}.${mo}.${y} в ${esc(v.time)}, гостей: ${g}. Администратор позвонит на ${esc(v.phone)} и подтвердит бронь.</span></div>`;$('bDone').scrollIntoView({behavior:'smooth',block:'center'})})
-  .catch(()=>{btn.disabled=false;btn.textContent='Отправить заявку';$('bErr').textContent='Не удалось отправить заявку — нет связи. Отправьте её в WhatsApp ниже или попробуйте ещё раз.';
+  .catch(er=>{btn.disabled=false;btn.textContent='Отправить заявку';$('bErr').textContent=(er&&er.message&&!/fetch|network|load/i.test(er.message)?er.message+'. ':'Не удалось отправить заявку — нет связи. ')+'Можно отправить её в WhatsApp ниже или попробовать ещё раз.';
   doneBox($('bDone'),`Здравствуйте! Хочу забронировать в SOHO:\n${c.terrace?`Терраса, ${tObj().label} (до ${tObj().cap} гостей)`:`${c.name} (до ${c.cap} гостей)`}\nДата: ${da}.${mo}.${y}, время: ${v.time}\nГостей: ${g}\nИмя: ${v.name}\nТелефон: ${v.phone}`+(v.note?`\nПожелания: ${v.note}`:''))});
  }
  if(e.target.id==='df'){
@@ -561,32 +561,53 @@ function status(){try{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Al
 status();setInterval(status,60000);
 route();
 
-// ================= данные: брони и заказы со столов =================
-// Чтобы заказы с телефонов гостей приходили на телефон администратора,
-// вставьте сюда конфиг вашего проекта Firebase (console.firebase.google.com → Project settings → Web app):
-const FIREBASE_CONFIG=null;
+// ================= данные: брони, заказы, CRM =================
+// На сайте (Vercel) всё хранится в базе Neon через /api. В превью и в файле — демо в браузере.
+const USE_API=/^https?:$/.test(location.protocol)&&!/claude|localhost|127\.0\.0\.1/.test(location.hostname);
 const DB=(()=>{
  const subs={},lk=c=>'soho-db-'+c,lget=c=>store.get(lk(c),[]).slice().sort((a,b)=>b.ts-a.ts);
+ if(!USE_API){
  let bc=null;try{bc=new BroadcastChannel('soho-db')}catch(e){}
  const notify=c=>(subs[c]||[]).forEach(f=>f(lget(c)));
  if(bc)bc.onmessage=e=>notify(e.data);
  addEventListener('storage',e=>{if(e.key&&e.key.startsWith('soho-db-'))notify(e.key.slice(8))});
  const save=(c,a)=>{store.set(lk(c),a);notify(c);if(bc)bc.postMessage(c)};
- const local={mode:'local',
+ return {mode:'local',error:null,
+  get admin(){try{return sessionStorage.getItem('soho-adm')==='1'}catch(e){return false}},
+  async login(pin){if(pin!==store.get('soho-pin','1234'))throw new Error('Неверный PIN');try{sessionStorage.setItem('soho-adm','1')}catch(e){}},
+  logout(){try{sessionStorage.removeItem('soho-adm')}catch(e){}},
+  async setPin(pin){store.set('soho-pin',pin)},
   async add(c,o){const a=lget(c),id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);a.push({...o,id});save(c,a.slice(0,800));return id},
   async update(c,id,p){const a=lget(c),i=a.findIndex(x=>x.id===id);if(i<0)throw new Error('Запись не найдена: '+id);a[i]={...a[i],...p};save(c,a)},
   async set(c,id,o){const a=lget(c),i=a.findIndex(x=>x.id===id);if(i<0)a.push({...o,id});else a[i]={...a[i],...o};save(c,a)},
   watch(c,f){(subs[c]=subs[c]||[]).push(f);f(lget(c))}};
- if(!FIREBASE_CONFIG)return local;
- const load=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('Не загрузился '+src));document.head.appendChild(sc)});
- const V='https://www.gstatic.com/firebasejs/10.12.2/';
- const ready=load(V+'firebase-app-compat.js').then(()=>load(V+'firebase-firestore-compat.js')).then(()=>{firebase.initializeApp(FIREBASE_CONFIG);return firebase.firestore()});
- const fb={mode:'firebase',error:null,
-  async add(c,o){const fs=await ready;return (await fs.collection(c).add(o)).id},
-  async update(c,id,p){const fs=await ready;await fs.collection(c).doc(id).update(p)},
-  async set(c,id,o){const fs=await ready;await fs.collection(c).doc(id).set(o,{merge:true})},
-  watch(c,f){ready.then(fs=>(c==='clients'?fs.collection(c):fs.collection(c).orderBy('ts','desc').limit(2000)).onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id}))),err=>{fb.error=err.message;f(null)})).catch(err=>{fb.error=err.message;f(null)})}};
- return fb;
+ }
+ let tok=null;try{tok=sessionStorage.getItem('soho-tok')}catch(e){}
+ const last={};let timer=null,started=false;
+ const emit=(c,a)=>{last[c]=a;(subs[c]||[]).forEach(f=>f(a))};
+ async function call(method,path,data){
+  const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json',...(tok?{authorization:'Bearer '+tok}:{})},body:data?JSON.stringify(data):undefined});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&tok&&path!=='login'){api.logout();throw new Error('Сессия админки закончилась, войдите снова')}
+  if(!r.ok)throw new Error(j.error||('Ошибка сервера '+r.status));
+  return j}
+ async function poll(){
+  clearTimeout(timer);
+  try{if(tok){const d=await call('GET','data');emit('orders',d.orders);emit('bookings',d.bookings);emit('clients',d.clients)}
+   else emit('bookings',await call('GET','busy'));
+   api.error=null}
+  catch(e){api.error=e.message||'нет связи'}
+  timer=setTimeout(poll,tok?5000:30000)}
+ const api={mode:'api',error:null,
+  get admin(){return !!tok},
+  async login(pin){const j=await call('POST','login',{pin});tok=j.token;try{sessionStorage.setItem('soho-tok',tok)}catch(e){}await poll()},
+  logout(){tok=null;try{sessionStorage.removeItem('soho-tok')}catch(e){}emit('orders',[]);emit('clients',[]);poll()},
+  async setPin(pin){await call('POST','pin',{pin})},
+  async add(c,o){const r=await call('POST',c,o);poll();return r.id},
+  async update(c,id,p){await call('PATCH',c+'?id='+encodeURIComponent(id),p);poll()},
+  async set(c,id,o){await call('PUT',c+'?id='+encodeURIComponent(id),o);poll()},
+  watch(c,f){(subs[c]=subs[c]||[]).push(f);if(last[c])f(last[c]);if(!started){started=true;poll()}}};
+ return api;
 })();
 
 const ZONES=[...CABS.filter(c=>!c.terrace).map(c=>({id:'K'+c.id,label:c.name,cap:c.cap})),...TT.map(s=>({id:s.id,label:'Терраса, '+s.label,cap:s.cap}))];
@@ -620,7 +641,7 @@ function sendOrder(){
  const rec={zoneId:zid,zone:z.label,items:ids.map(id=>({name:items[id].name,vol:items[id].vol,qty:order[id],price:items[id].price})),sum:t.s,sv:t.sv,total:t.s+t.sv,note:$('sNote').value.trim(),phone:$('sPhone').value.trim(),status:'new',ts:Date.now()};if(rec.phone&&!phoneOk(rec.phone)){btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent='Проверьте номер телефона или оставьте поле пустым';return}if(rec.phone)store.set('soho-guestphone',rec.phone);
  DB.add('orders',rec).then(()=>{myTable=zid;try{sessionStorage.setItem('soho-table',zid)}catch(e){}
   sent={zone:z.label,sum:money(rec.total)};order={};store.set('soho-order',order);render();renderSheet();updateBar()})
- .catch(()=>{btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent='Не удалось отправить — нет связи. Попробуйте ещё раз или позовите официанта.'})}
+ .catch(x=>{btn.disabled=false;btn.textContent='Отправить заказ официанту';er.textContent=(x&&x.message&&!/fetch|network|load/i.test(x.message)?x.message+'. ':'Не удалось отправить — нет связи. ')+'Попробуйте ещё раз или позовите официанта.'})}
 $('close').addEventListener('click',()=>{sent=null});
 
 // ----- занятые столы на террасе -----
@@ -638,12 +659,12 @@ const O_ST={new:'Новый',accepted:'Готовится',served:'Подан',c
 const B_ST={new:'Новая заявка',confirmed:'Подтверждена',arrived:'Гости пришли',cancel:'Отменена'};
 let tapT=0;document.querySelector('.logo').addEventListener('click',()=>{const n=Date.now();if(n-tapT<450){tapT=0;openAdm()}else tapT=n});
 function openAdm(){admOpen=true;adm.hidden=false;document.body.style.overflow='hidden';
- let ok=false;try{ok=sessionStorage.getItem('soho-adm')==='1'}catch(e){}
+ const ok=DB.admin;
  if(ok)renderAdm();else{adm.innerHTML=`<form class="pin" id="pinF"><h2 style="margin:0;font:600 30px 'Cormorant Garamond',serif">Админка SOHO</h2><p class="note" style="margin:0">Введите PIN-код администратора</p><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN-код"><div class="err" id="pinE"></div><button class="go">Войти</button><button type="button" class="cp" style="min-height:44px;border-radius:12px" data-ax>Назад в меню</button></form>`;$('pinI').focus()}}
 function closeAdm(){admOpen=false;adm.hidden=true;document.body.style.overflow=''}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.setValueAtTime(.001,a.currentTime);g.gain.exponentialRampToValueAtTime(.3,a.currentTime+.02);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.5);o.start();o.stop(a.currentTime+.55)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 const newOrders=()=>ORD.filter(o=>o.status==='new').length,newBk=()=>BK.filter(b=>b.status==='new').length;
-function modeHtml(){return DB.mode==='local'?`<div class="mode">Демо-режим: заказы и брони хранятся только в этом браузере. Чтобы заказы с телефонов гостей приходили сюда, подключите Firebase (вкладка «Настройки»).</div>`:DB.error?`<div class="mode">Нет связи с базой: ${esc(DB.error)}</div>`:''}
+function modeHtml(){return DB.mode==='local'?`<div class="mode">Демо-режим: это превью, данные хранятся только в этом браузере. На сайте soho-three.vercel.app всё сохраняется в общую базу.</div>`:DB.error?`<div class="mode">Нет связи с базой: ${esc(DB.error)}</div>`:''}
 function renderAdm(){
  const tabs=[['orders','Заказы',newOrders()],['bookings','Брони',newBk()],['newbook','Новая бронь',0],['crm','Гости (CRM)',0],['qr','QR столов',0],['set','Настройки',0]];
  adm.innerHTML=`<div class="ah"><div class="ah1"><h2>Админка SOHO</h2><button class="ax" data-ax aria-label="Закрыть админку">×</button></div><nav class="atabs">${tabs.map(([k,t,n])=>`<button data-atab="${k}" aria-pressed="${admTab===k}">${t}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav></div><div class="ab">${modeHtml()}<div id="admBody"></div></div>`;
@@ -707,7 +728,7 @@ function qrHtml(){const base=qrBase();
  <div class="seg" style="margin-top:10px"><button data-qrsave>Обновить QR</button><button data-print>Печать</button></div></div>
  <div class="qrgrid">${ZONES.map(z=>{const u=base+'?stol='+encodeURIComponent(z.id);return`<div class="qrc"><b>${esc(z.label)}</b><img loading="lazy" alt="QR: ${esc(z.label)}" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=${encodeURIComponent(u)}"><small>${esc(u)}</small></div>`}).join('')}</div>`}
 function setHtml(){return`<form class="form" id="pinSet"><label class="full">Новый PIN-код админки<input id="pinN" inputmode="numeric" maxlength="8" placeholder="4–8 цифр"></label><div class="err full" id="pinSE"></div><button class="go full">Сохранить PIN</button></form>
- <div class="form" style="display:block"><b>Связь между телефонами</b><p class="note">${DB.mode==='firebase'?'Подключено к Firebase: заказы и брони с любых телефонов приходят сюда в реальном времени.':'Сейчас демо-режим: данные видны только в этом браузере. Для работы в заведении нужно подключить бесплатную базу Firebase — пришлите разработчику её конфиг, он вставит его в FIREBASE_CONFIG.'}</p></div>
+ <div class="form" style="display:block"><b>Связь между телефонами</b><p class="note">${DB.mode==='api'?'Подключено к базе Neon: заказы, брони и гости с любых телефонов приходят сюда, обновление каждые 5 секунд.':'Сейчас демо-режим (превью): данные видны только в этом браузере.'}</p></div>
  <button class="go" style="margin-top:14px;background:none;color:var(--ink);border:1px solid var(--line)" data-logout>Выйти из админки</button>`}
 adm.addEventListener('click',e=>{const t=e.target;
  if(t.closest('[data-ax]')){closeAdm();return}
@@ -720,12 +741,12 @@ adm.addEventListener('click',e=>{const t=e.target;
  const at=t.closest('[data-att]');if(at){$('nbZone').value=at.dataset.att;markAdmBusy();return}
  if(t.closest('[data-qrsave]')){store.set('soho-qrbase',$('qrB').value.trim()||qrBase());renderBody();return}
  if(t.closest('[data-print]')){window.print();return}
- if(t.closest('[data-logout]')){try{sessionStorage.removeItem('soho-adm')}catch(x){}closeAdm()}});
+ if(t.closest('[data-logout]')){DB.logout();closeAdm()}});
 adm.addEventListener('change',e=>{if(e.target.id==='crmS'){crmS=e.target.value;renderBody();return}if(e.target.id==='bkD'){bkDate=e.target.value||today();renderBody()}if(e.target.id==='nbDate'||e.target.id==='nbZone'){markAdmBusy()}});
 adm.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.id==='clF'){saveClient(f);return}
- if(f.id==='pinF'){if($('pinI').value===PIN()){try{sessionStorage.setItem('soho-adm','1')}catch(x){}seen=null;renderAdm()}else{$('pinE').textContent='Неверный PIN';$('pinI').value='';$('pinI').focus()}}
- if(f.id==='pinSet'){const v=$('pinN').value.trim();if(!/^\d{4,8}$/.test(v)){$('pinSE').textContent='PIN — от 4 до 8 цифр';return}store.set('soho-pin',v);$('pinSE').style.color='#1f9a4f';$('pinSE').textContent='PIN сохранён на этом устройстве';$('pinN').value=''}
+ if(f.id==='pinF'){const bt=f.querySelector('.go');bt.disabled=true;DB.login($('pinI').value.trim()).then(()=>{seen=null;renderAdm()}).catch(er=>{bt.disabled=false;$('pinE').textContent=er.message||'Неверный PIN';$('pinI').value='';$('pinI').focus()})}
+ if(f.id==='pinSet'){const v=$('pinN').value.trim();if(!/^\d{4,8}$/.test(v)){$('pinSE').textContent='PIN — от 4 до 8 цифр';return}DB.setPin(v).then(()=>{$('pinSE').style.color='#1f9a4f';$('pinSE').textContent=DB.mode==='api'?'PIN сохранён для всех устройств':'PIN сохранён на этом устройстве';$('pinN').value=''}).catch(er=>{$('pinSE').textContent=er.message})}
  if(f.id==='nbF'){readNb();const z=zoneById(nb.zone);let er='';
   if(!nb.date)er='Выберите дату';else if(!z)er='Выберите кабинку или стол';else if(z.id[0]!=='K'&&busyTables(nb.date).has(z.id))er='Этот стол уже занят на эту дату';else if(!nb.guests||nb.guests<1)er='Укажите количество гостей';else if(nb.guests>z.cap)er=`${z.label} — до ${z.cap} гостей`;else if(!nb.name)er='Укажите имя гостя';else if(!phoneOk(nb.phone))er='Проверьте номер телефона';
   $('nbErr').textContent=er;if(er)return;

@@ -437,7 +437,10 @@ const priceHtml=it=>`<div class="pr">${money(it.price)}${it.vol?`<small>${esc(it
 const row=it=>`<div class="it${it.img?' ph':''}" id="r-${it.id}" tabindex="0" role="button" aria-label="${esc(it.name)}, подробнее">${it.img?`<img src="${it.img}" alt="${esc(it.name)}" loading="lazy">`:''}<div class="nm">${esc(it.name)}${tags(it.f)}</div><div class="right">${priceHtml(it)}${ctrl(it.id)}</div>${it.desc?`<div class="ds">${esc(it.desc)}</div>`:''}</div>`;
 const infoHtml=()=>`<section class="info"><div><h3>Часы работы</h3><p>Ежедневно 14:00–02:00<br>Пятница и суббота 14:00–04:00</p></div><div><h3>${SVC.enabled?'Обслуживание '+SVC.percent+'%':'Добро пожаловать'}</h3><p>Если у вас на что-то аллергия, пожалуйста, предупредите официанта.</p></div><div><h3>Контакты</h3><p>+7 707 699 08 08<br><a href="https://instagram.com/soho.kzo">@soho.kzo</a></p></div></section>`;
 let io;
-function spy(cats){if(io)io.disconnect();io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){chips.querySelectorAll('a').forEach(a=>{const on=a.dataset.c===e.target.id;a.classList.toggle('on',on);if(on)chips.scrollTo({left:a.offsetLeft-chips.clientWidth/2+a.clientWidth/2,behavior:'smooth'})})}})},{rootMargin:'-160px 0px -60% 0px'});cats.forEach(c=>{const el=$(c.id);if(el)io.observe(el)})}
+let spyHold=0;
+function markChip(id){chips.querySelectorAll('a').forEach(a=>{const on=a.dataset.c===id;a.classList.toggle('on',on);if(on)chips.scrollTo({left:a.offsetLeft-chips.clientWidth/2+a.clientWidth/2,behavior:'smooth'})})}
+function pickChip(id){const sec=$(id);if(!sec)return;markChip(id);spyHold=Date.now()+1200;const bar=document.querySelector('.bar'),off=(bar?bar.offsetHeight:0)+6;window.scrollTo({top:Math.max(0,sec.getBoundingClientRect().top+window.scrollY-off),behavior:'smooth'})}
+function spy(cats){if(io)io.disconnect();io=new IntersectionObserver(es=>{if(Date.now()<spyHold)return;es.forEach(e=>{if(e.isIntersecting){chips.querySelectorAll('a').forEach(a=>{const on=a.dataset.c===e.target.id;a.classList.toggle('on',on);if(on)chips.scrollTo({left:a.offsetLeft-chips.clientWidth/2+a.clientWidth/2,behavior:'smooth'})})}})},{rootMargin:'-160px 0px -60% 0px'});cats.forEach(c=>{const el=$(c.id);if(el)io.observe(el)})}
 function totals(){let n=0,s=0;for(const id in order){if(!items[id]){delete order[id];continue}n+=order[id];s+=order[id]*items[id].price}return{n,s,sv:SVC.enabled?Math.round(s*SVC.percent/100):0}}
 function updateBar(){const t=totals();$('ob').classList.toggle('show',t.n>0&&view!=='delivery'&&view!=='booking');$('obL').textContent='Мой заказ · '+t.n+' поз.';$('obR').textContent=money(t.s)}
 const MBAN=`<aside class="mban" aria-label="Стейк Тибон"><div><span class="k">ХИТ МЕНЮ</span><h3>Стейк Тибон</h3><p>Стейк на кости, соус жу · 7 690 ₸</p><button class="sl" data-open="hot-1">Посмотреть</button></div></aside>`;
@@ -582,6 +585,7 @@ function openDish(id){const it=items[id];if(!it)return;
 const closeDish=()=>$('dsheet').classList.remove('open');
 $('dsheet').addEventListener('click',e=>{if(e.target.id==='dsheet')closeDish()});
 document.addEventListener('click',e=>{
+ const ch=e.target.closest('#chips a[data-c]');if(ch){e.preventDefault();pickChip(ch.dataset.c);return}
  const o=e.target.closest('[data-open]');if(o){openDish(o.dataset.open);return}
  const bk=e.target.closest('[data-book]');if(bk){cab=+bk.dataset.book;if(location.hash==='#booking')render();else location.hash='booking';return}
  const r=e.target.closest('.it');if(r&&!e.target.closest('button')){openDish(r.id.slice(2))}
